@@ -160,7 +160,21 @@
               </article>
 
               <div class="machine-summary">
-                <span class="summary-sector">SECTOR 01 <i></i> LINKED DRIVE</span>
+                <div class="wind-system" id="wind-system" data-state="normal" aria-label="Wind system status">
+                  <div class="wind-heading">
+                    <span class="wind-mark" aria-hidden="true">≋</span>
+                    <span class="wind-kicker">WIND FIELD</span>
+                    <strong id="wind-condition-label">NORMAL WIND</strong>
+                    <span class="wind-phase-time" id="wind-phase-time">10s</span>
+                  </div>
+                  <div class="wind-detail">
+                    <div class="wind-meter" id="wind-meter" role="meter" aria-label="Wind intensity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="33" aria-valuetext="33 percent wind input">
+                      <i id="wind-meter-fill"></i>
+                    </div>
+                    <span class="wind-intensity" id="wind-intensity">33%</span>
+                    <small class="wind-warning" id="wind-warning" aria-live="polite" hidden></small>
+                  </div>
+                </div>
                 <div class="summary-overall" id="machine-overall-state" data-state="standby" role="status">
                   <i></i><strong id="machine-overall-label">STANDBY</strong>
                 </div>
@@ -201,7 +215,7 @@
               <div class="machine-alert" id="machine-alert" role="alert" aria-live="assertive" hidden><span>⚠</span><b>OVERLOAD</b><small>REDLINE EXCEEDED</small></div>
               <svg id="machine-art" viewBox="0 0 1200 600" role="img" aria-labelledby="machine-art-title machine-art-description">
                 <title id="machine-art-title">Induction chamber twin-flywheel assembly</title>
-                <desc id="machine-art-description">Two rotating brass flywheels turn around blue and violet energy cores, linked by a central gear and drive shaft, with a working crank arm.</desc>
+                <desc id="machine-art-description">Two rotating brass flywheels turn around blue and violet energy cores, linked by a central gear and drive shaft, with side-mounted wind turbines, directional wind streams, and a working crank arm.</desc>
                 <defs>
                   <linearGradient id="machine-brass" x1="0" y1="0" x2="1" y2="1">
                     <stop offset="0" stop-color="#ffe2a0"/>
@@ -243,6 +257,33 @@
                     <stop offset="1" stop-color="#171a20"/>
                   </radialGradient>
                 </defs>
+
+                <g id="machine-wind-streams" class="machine-wind-streams" aria-hidden="true">
+                  <path id="wind-stream-top" class="wind-stream"/>
+                  <path id="wind-stream-bottom" class="wind-stream"/>
+                  <path id="wind-stream-left" class="wind-stream"/>
+                  <path id="wind-stream-right" class="wind-stream"/>
+                  <path id="wind-particle-1" class="wind-particle"/>
+                  <path id="wind-particle-2" class="wind-particle"/>
+                  <path id="wind-particle-3" class="wind-particle"/>
+                  <path id="wind-particle-4" class="wind-particle"/>
+                  <path id="wind-particle-5" class="wind-particle"/>
+                  <path id="wind-particle-6" class="wind-particle"/>
+                </g>
+                <g id="wind-turbine-left" class="wind-turbine" transform="translate(100 300)" aria-hidden="true">
+                  <path class="wind-turbine-mast" d="M0 5V54M-10 54H10"/>
+                  <g id="wind-turbine-left-rotor" class="wind-turbine-rotor" transform="rotate(0)">
+                    <path d="M0 0V-29M0 0 25 14M0 0-25 14"/>
+                    <circle r="4"/>
+                  </g>
+                </g>
+                <g id="wind-turbine-right" class="wind-turbine" transform="translate(1100 300)" aria-hidden="true">
+                  <path class="wind-turbine-mast" d="M0 5V54M-10 54H10"/>
+                  <g id="wind-turbine-right-rotor" class="wind-turbine-rotor" transform="rotate(0)">
+                    <path d="M0 0V-29M0 0 25 14M0 0-25 14"/>
+                    <circle r="4"/>
+                  </g>
+                </g>
 
                 <g class="machine-frame">
                   <path id="machine-rail" d="M176 300 H1024" fill="none" stroke="#273242" stroke-width="2"/>
@@ -390,7 +431,7 @@
                 </article>
                 <article class="instruction-card">
                   <span class="instruction-number">03</span><span class="instruction-glyph instruction-glyph--energy" aria-hidden="true">ϟ</span>
-                  <h3>OPERATE THE CRANK</h3><p>A adds torque to Drive A; the 1:1 gears transfer momentum to B. S balances both rotors inside 120–300 RPM. D applies controlled braking. Avoid the 420 RPM redline and keep both above stall speed.</p>
+                  <h3>OPERATE THE CRANK</h3><p>A adds torque to Drive A; the 1:1 gears transfer momentum to B. S balances both rotors in the 120–300 RPM safe band; D applies controlled braking. Wind shifts through normal, gust, lull, and recovery—heed warnings and avoid the 420 RPM redline.</p>
                 </article>
               </div>
               <div class="manual-note"><span class="status-dot"></span> CRANK KEYS // A ACCELERATE · S STABILIZE · D RELEASE PRESSURE</div>

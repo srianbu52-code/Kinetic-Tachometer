@@ -1129,9 +1129,25 @@ button { color: inherit; }
 .gauge-status[data-state="safe"] { color: #69dca8; }
 .gauge-status[data-state="warning"] { color: #f0c05e; }
 .gauge-status[data-state="critical"] { color: #ff6878; animation: overload-pulse .8s ease-in-out infinite alternate; }
-.machine-summary { display: grid; grid-template-rows: 14px 22px minmax(0, 1fr) 18px 4px 12px; align-items: center; justify-items: center; min-width: 0; height: 100%; padding: 5px 12px; }
+.machine-summary { display: grid; grid-template-rows: 36px 22px minmax(0, 1fr) 18px 4px 12px; align-items: center; justify-items: center; min-width: 0; height: 100%; padding: 5px 12px; }
 .summary-sector { display: flex; align-items: center; gap: 7px; color: #718297; font-size: 7px; font-weight: 700; letter-spacing: .17em; }
 .summary-sector i { width: 3px; height: 3px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 6px var(--orange); }
+.wind-system { display: grid; grid-template-rows: 15px 13px; align-content: center; gap: 2px; width: 100%; min-width: 0; color: #69dfff; }
+.wind-heading { display: flex; align-items: center; gap: 7px; min-width: 0; line-height: 1; }
+.wind-mark { color: currentColor; font-family: "Barlow Condensed", sans-serif; font-size: 15px; line-height: 1; text-shadow: 0 0 8px currentColor; }
+.wind-kicker { color: #687b90; font-size: 6px; font-weight: 700; letter-spacing: .14em; white-space: nowrap; }
+.wind-heading strong { overflow: hidden; color: currentColor; font-family: "Barlow Condensed", sans-serif; font-size: 9px; font-weight: 700; letter-spacing: .1em; text-overflow: ellipsis; white-space: nowrap; }
+.wind-phase-time { margin-left: auto; color: #74879a; font-size: 7px; font-weight: 700; white-space: nowrap; }
+.wind-detail { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.wind-meter { width: min(28%, 120px); height: 4px; flex: 0 1 120px; overflow: hidden; border: 1px solid rgba(115, 156, 183, .2); background: rgba(99, 164, 196, .12); }
+.wind-meter i { display: block; width: 100%; height: 100%; background: currentColor; box-shadow: 0 0 8px currentColor; transform: scaleX(.33); transform-origin: left center; }
+.wind-intensity { color: #92a4b5; font-size: 6px; font-weight: 700; letter-spacing: .08em; }
+.wind-warning { margin-left: auto; overflow: hidden; color: #ffad63; font-size: 6px; font-weight: 700; letter-spacing: .11em; text-overflow: ellipsis; white-space: nowrap; }
+.wind-warning[hidden] { display: none; }
+.wind-system[data-state="gust"] { color: #ffad58; }
+.wind-system[data-state="lull"] { color: #c396ff; }
+.wind-system[data-state="recovering"] { color: #8bdcff; }
+.wind-system[data-warning="lull"] .wind-warning { color: #c396ff; }
 .summary-overall { display: inline-flex; align-items: center; gap: 7px; color: #8496a7; font-size: 9px; font-weight: 700; letter-spacing: .15em; }
 .summary-overall[data-state="stable"] { color: #6bdfad; }
 .summary-overall[data-state="active"] { color: var(--blue); }
@@ -1164,8 +1180,8 @@ button { color: inherit; }
 }
 
 @media (max-width: 560px) {
-  .machine-shell { grid-template-rows: 54px 170px minmax(0, 1fr) 105px; }
-  .machine-hud { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 146px 24px; gap: 0 5px; padding: 0 2px; }
+  .machine-shell { grid-template-rows: 54px 182px minmax(0, 1fr) 105px; }
+  .machine-hud { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 146px 36px; gap: 0 5px; padding: 0 2px; }
   .tachometer-gauge:first-child { grid-column: 1; grid-row: 1; }
   .tachometer-gauge:last-child { grid-column: 2; grid-row: 1; }
   .tachometer-gauge { grid-template-rows: 13px 92px 18px 10px 11px; padding: 1px 5px; border-right: 0; border-left: 0; }
@@ -1175,16 +1191,24 @@ button { color: inherit; }
   .gauge-readout strong { min-width: 39px; font-size: 17px; }
   .gauge-readout span, .gauge-limit, .gauge-status { font-size: 6px; }
   .gauge-status { letter-spacing: .06em; }
-  .machine-summary { grid-column: 1 / -1; grid-row: 2; display: flex; justify-content: center; gap: 9px; overflow: hidden; padding: 1px 4px 3px; border-top: 1px solid rgba(167, 193, 214, .1); }
-  .summary-sector, .summary-safe-band { display: none; }
-  .summary-overall { gap: 4px; font-size: 7px; letter-spacing: .08em; }
+  .machine-summary { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto 34px; grid-template-rows: 34px; justify-items: stretch; gap: 0 6px; overflow: hidden; padding: 1px 6px; border-top: 1px solid rgba(167, 193, 214, .1); }
+  .summary-sector, .summary-safe-band, .summary-speed, .machine-summary .machine-rpm-track { display: none; }
+  .wind-system { grid-column: 1; grid-row: 1; grid-template-rows: 14px 12px; gap: 2px; align-self: center; }
+  .wind-heading { gap: 4px; }
+  .wind-mark { font-size: 12px; }
+  .wind-kicker { display: none; }
+  .wind-heading strong { font-size: 8px; letter-spacing: .07em; }
+  .wind-phase-time { font-size: 6px; }
+  .wind-detail { gap: 4px; }
+  .wind-meter { width: auto; min-width: 24px; flex: 1 1 auto; height: 3px; }
+  .wind-intensity { font-size: 5px; }
+  .wind-warning { max-width: 84px; font-size: 5px; letter-spacing: .04em; }
+  .summary-overall { grid-column: 2; grid-row: 1; justify-self: center; gap: 4px; font-size: 7px; letter-spacing: .05em; }
   .summary-overall i { width: 4px; height: 4px; }
-  .summary-speed { flex-direction: row; gap: 3px; }
-  .summary-speed strong { font-size: 13px; letter-spacing: .04em; }
-  .summary-speed span { margin: 0; font-size: 5px; letter-spacing: .06em; }
-  .summary-target { gap: 3px; font-size: 6px; letter-spacing: .04em; }
+  .summary-target { grid-column: 3; grid-row: 1; width: 34px; min-width: 34px; gap: 3px; font-size: 6px; letter-spacing: .04em; }
+  .summary-target > span:first-child { display: none; }
   .summary-target b { font-size: 8px; }
-  .summary-target > span:last-child, .machine-summary .machine-rpm-track { display: none; }
+  .summary-target > span:last-child { display: none; }
   .machine-alert { top: 12px; gap: 5px; padding: 6px 9px; }
   .machine-alert small { font-size: 6px; }
 }
@@ -1193,13 +1217,15 @@ button { color: inherit; }
   .machine-shell { grid-template-rows: 47px 157px minmax(0, 1fr) 82px; }
   .tachometer-gauge { grid-template-rows: 13px 100px 17px 10px 10px; padding-top: 2px; padding-bottom: 2px; }
   .tachometer-dial { width: 100px; height: 100px; }
-  .machine-summary { grid-template-rows: 12px 18px minmax(0, 1fr) 15px 3px 10px; padding-top: 2px; padding-bottom: 2px; }
+  .machine-summary { grid-template-rows: 32px 18px minmax(0, 1fr) 15px 3px 10px; padding-top: 2px; padding-bottom: 2px; }
   .summary-speed strong { font-size: 30px; }
 }
 
 @media (max-height: 600px) and (max-width: 560px) {
-  .machine-shell { grid-template-rows: 50px 126px minmax(0, 1fr) 98px; }
-  .machine-hud { grid-template-rows: 105px 20px; }
+  .machine-shell { grid-template-rows: 50px 137px minmax(0, 1fr) 98px; }
+  .machine-hud { grid-template-rows: 105px 32px; }
+  .machine-summary { grid-template-rows: 30px; }
+  .wind-system { grid-template-rows: 12px 10px; }
   .tachometer-gauge { grid-template-rows: 11px 58px 15px 9px 9px; }
   .tachometer-dial { width: 58px; height: 58px; }
   .gauge-readout strong { font-size: 14px; }
@@ -1228,3 +1254,19 @@ button { color: inherit; }
   50% { transform: translate(.4px, -.35px); }
   75% { transform: translate(.3px, .25px); }
 }
+.wind-meter i { transition: transform .12s linear; }
+.machine-wind-streams { opacity: var(--wind-opacity, .37); pointer-events: none; }
+.wind-stream { fill: none; color: #63dcff; stroke: #63dcff; stroke-width: 2; stroke-dasharray: 11 22; stroke-linecap: round; filter: drop-shadow(0 0 3px currentColor); }
+.wind-particle { fill: none; color: #90e9ff; stroke: #90e9ff; stroke-width: 2.2; stroke-dasharray: 2 11; stroke-linecap: round; filter: drop-shadow(0 0 3px currentColor); }
+.wind-turbine { opacity: var(--wind-opacity, .37); }
+.wind-turbine-mast { fill: none; stroke: #9f8658; stroke-width: 3; stroke-linecap: round; }
+.wind-turbine-rotor { fill: #101a28; color: #72dcff; stroke: #72dcff; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px currentColor); }
+.machine-art[data-wind="gust"] .wind-stream { color: #ff9f4e; stroke: #ff9f4e; }
+.machine-art[data-wind="gust"] .wind-particle { color: #ffd08a; stroke: #ffd08a; }
+.machine-art[data-wind="gust"] .wind-turbine-rotor { color: #ffad58; stroke: #ffad58; }
+.machine-art[data-wind="lull"] .wind-stream { color: #9d7bd1; stroke: #9d7bd1; }
+.machine-art[data-wind="lull"] .wind-particle { color: #c5a1f2; stroke: #c5a1f2; }
+.machine-art[data-wind="lull"] .wind-turbine-rotor { color: #aa86dc; stroke: #aa86dc; }
+.machine-art[data-wind="recovering"] .wind-stream,
+.machine-art[data-wind="recovering"] .wind-particle { color: #81dfff; stroke: #81dfff; }
+.machine-art[data-wind="recovering"] .wind-turbine-rotor { color: #75d7fb; stroke: #75d7fb; }

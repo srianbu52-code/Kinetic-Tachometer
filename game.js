@@ -74,6 +74,17 @@
           collarRight: "translate(350 680)",
           rail: "M350 85V915",
           sparks: [[350, 405], [350, 595], [305, 455], [395, 545]],
+          windStreams: [
+            "M54 108C168 54 270 82 350 112S532 166 646 102",
+            "M54 892C168 946 270 918 350 888S532 834 646 898",
+            "M112 154C45 230 48 350 111 421",
+            "M588 579C655 654 652 774 589 846",
+          ],
+          windParticles: [
+            "M122 146h18", "M552 430h14", "M78 476h22",
+            "M597 575h14", "M127 866h17", "M550 928h18",
+          ],
+          windTurbines: ["translate(90 500)", "translate(610 500)"],
         }
       : {
           viewBox: "0 0 1200 600",
@@ -88,6 +99,17 @@
           collarRight: "translate(790 300)",
           rail: "M176 300H1024",
           sparks: [[600, 205], [600, 395], [565, 255], [635, 345]],
+          windStreams: [
+            "M68 104C208 56 334 82 458 120S720 166 854 111S1038 60 1132 105",
+            "M68 496C208 544 334 518 458 480S720 434 854 489S1038 540 1132 495",
+            "M104 207C44 251 44 349 104 393",
+            "M1096 207C1156 251 1156 349 1096 393",
+          ],
+          windParticles: [
+            "M126 146h18", "M254 456h14", "M482 92h22",
+            "M706 508h13", "M977 148h17", "M1050 455h18",
+          ],
+          windTurbines: ["translate(100 300)", "translate(1100 300)"],
         };
 
     machineSvg.setAttribute("viewBox", layout.viewBox);
@@ -103,6 +125,14 @@
     setRequiredSvg("#shaft-collar-right", "transform", layout.collarRight);
     setRequiredSvg("#machine-rail", "d", layout.rail);
     setRequiredSvg("#machine-rail-light", "d", layout.rail);
+    ["#wind-stream-top", "#wind-stream-bottom", "#wind-stream-left", "#wind-stream-right"].forEach((selector, index) => {
+      setRequiredSvg(selector, "d", layout.windStreams[index]);
+    });
+    layout.windParticles.forEach((path, index) => {
+      setRequiredSvg(`#wind-particle-${index + 1}`, "d", path);
+    });
+    setRequiredSvg("#wind-turbine-left", "transform", layout.windTurbines[0]);
+    setRequiredSvg("#wind-turbine-right", "transform", layout.windTurbines[1]);
     ["#wheel-teeth-left", "#wheel-teeth-right"].forEach((selector) => {
       setRequiredSvg(selector, "d", gearPath(48, 164, 10));
     });
@@ -350,8 +380,18 @@
   const leftRotor = machineSvg.querySelector("#wheel-left .machine-rotor");
   const rightRotor = machineSvg.querySelector("#wheel-right .machine-rotor");
   const idlerRotor = machineSvg.querySelector("#coupling-gear .idler-rotor");
+  const windStreams = machineSvg.querySelector("#machine-wind-streams");
+  const windTurbineLeft = machineSvg.querySelector("#wind-turbine-left-rotor");
+  const windTurbineRight = machineSvg.querySelector("#wind-turbine-right-rotor");
   const rpmReadout = stage.querySelector("#machine-rpm");
   const couplingRatioReadout = stage.querySelector("#machine-coupling-ratio");
+  const windWidget = stage.querySelector("#wind-system");
+  const windConditionReadout = stage.querySelector("#wind-condition-label");
+  const windPhaseTimeReadout = stage.querySelector("#wind-phase-time");
+  const windMeter = stage.querySelector("#wind-meter");
+  const windMeterFill = stage.querySelector("#wind-meter-fill");
+  const windIntensityReadout = stage.querySelector("#wind-intensity");
+  const windWarningReadout = stage.querySelector("#wind-warning");
   const rpmMeter = stage.querySelector(".machine-rpm-track");
   const rpmFill = stage.querySelector("#machine-rpm-fill");
   const overallStateReadout = stage.querySelector("#machine-overall-state");
@@ -368,6 +408,17 @@
   const WHEEL_LIMITS = {
     left: { safeMin: 120, safeMax: 300, redline: 420 },
     right: { safeMin: 120, safeMax: 300, redline: 420 },
+  };
+  const WIND_NORMAL_INTENSITY = 1 / 3;
+  const WIND_MAX_INPUT_RPM_PER_SECOND = 108;
+  const WIND_INTENSITY_RAMP_PER_SECOND = 0.45;
+  const WIND_PHASE_DURATIONS = {
+    normal: 10,
+    "gust-warning": 2,
+    gust: 8,
+    "lull-warning": 2,
+    lull: 8,
+    recovering: 5,
   };
   const MACHINE_STATE_TONES = {
     OVERLOAD: "overload",
@@ -391,7 +442,7 @@
   const STABILIZATION_GAIN = 1.3;
   const MAX_STABILIZATION_RPM_PER_SECOND = 160;
   const BEARING_DRAG_BASE_RPM_PER_SECOND = 2;
-  const BEARING_DRAG_FACTOR = 0.03;
+  const BEARING_DRAG_FACTOR = 0.06;
   const PHYSICS_STEP_SECONDS = 1 / 120;
   const MAX_FRAME_DELTA_SECONDS = 0.1;
   const VISUAL_DEGREES_PER_RPM_SECOND = 0.75;
@@ -403,6 +454,14 @@
     stabilizing: false,
     stabilizationTargetRPM: 0,
     hasBeenDriven: false,
+  };
+  const wind = {
+    phase: "normal",
+    phaseElapsedSeconds: 0,
+    intensity: WIND_NORMAL_INTENSITY,
+    recoveryStartIntensity: 0,
+    streamOffset: 0,
+    turbineAngle: 0,
   };
   const rotorAngle = { left: 0, right: 0, idler: 0 };
   let actionLocked = false;
@@ -453,8 +512,18 @@
       !(leftRotor instanceof SVGGElement) ||
       !(rightRotor instanceof SVGGElement) ||
       !(idlerRotor instanceof SVGGElement) ||
+      !(windStreams instanceof SVGGElement) ||
+      !(windTurbineLeft instanceof SVGGElement) ||
+      !(windTurbineRight instanceof SVGGElement) ||
       !(rpmReadout instanceof HTMLElement) ||
       !(couplingRatioReadout instanceof HTMLElement) ||
+      !(windWidget instanceof HTMLElement) ||
+      !(windConditionReadout instanceof HTMLElement) ||
+      !(windPhaseTimeReadout instanceof HTMLElement) ||
+      !(windMeter instanceof HTMLElement) ||
+      !(windMeterFill instanceof HTMLElement) ||
+      !(windIntensityReadout instanceof HTMLElement) ||
+      !(windWarningReadout instanceof HTMLElement) ||
       !(rpmMeter instanceof HTMLElement) ||
       !(rpmFill instanceof HTMLElement) ||
       !(overallStateReadout instanceof HTMLElement) ||
@@ -474,6 +543,98 @@
 
   function updateText(element, value) {
     if (element.textContent !== value) element.textContent = value;
+  }
+
+  function enterWindPhase(phase) {
+    wind.phase = phase;
+    wind.phaseElapsedSeconds = 0;
+    if (phase === "recovering") wind.recoveryStartIntensity = wind.intensity;
+  }
+
+  function advanceWindState(deltaSeconds) {
+    wind.phaseElapsedSeconds += deltaSeconds;
+    const phaseDuration = WIND_PHASE_DURATIONS[wind.phase];
+
+    if (wind.phase === "normal") {
+      wind.intensity = Math.min(
+        WIND_NORMAL_INTENSITY,
+        wind.intensity + WIND_INTENSITY_RAMP_PER_SECOND * deltaSeconds,
+      );
+      if (wind.phaseElapsedSeconds >= phaseDuration) enterWindPhase("gust-warning");
+    } else if (wind.phase === "gust-warning") {
+      if (wind.phaseElapsedSeconds >= phaseDuration) enterWindPhase("gust");
+    } else if (wind.phase === "gust") {
+      wind.intensity = Math.min(
+        1,
+        wind.intensity + WIND_INTENSITY_RAMP_PER_SECOND * deltaSeconds,
+      );
+      if (wind.phaseElapsedSeconds >= phaseDuration) enterWindPhase("lull-warning");
+    } else if (wind.phase === "lull-warning") {
+      if (wind.phaseElapsedSeconds >= phaseDuration) enterWindPhase("lull");
+    } else if (wind.phase === "lull") {
+      wind.intensity = Math.max(
+        0,
+        wind.intensity - WIND_INTENSITY_RAMP_PER_SECOND * deltaSeconds,
+      );
+      if (wind.phaseElapsedSeconds >= phaseDuration) enterWindPhase("recovering");
+    } else {
+      const progress = clamp(
+        wind.phaseElapsedSeconds / phaseDuration,
+        0,
+        1,
+      );
+      wind.intensity = wind.recoveryStartIntensity +
+        (WIND_NORMAL_INTENSITY - wind.recoveryStartIntensity) * progress;
+      if (progress >= 1) {
+        wind.intensity = WIND_NORMAL_INTENSITY;
+        enterWindPhase("normal");
+      }
+    }
+
+    wind.streamOffset = (wind.streamOffset + wind.intensity * 180 * deltaSeconds) % 600;
+    wind.turbineAngle = (wind.turbineAngle + wind.intensity * 200 * deltaSeconds) % 360;
+  }
+
+  function getWindDisplayState() {
+    if (wind.phase === "gust-warning") return { state: "normal", label: "NORMAL WIND" };
+    if (wind.phase === "gust" || wind.phase === "lull-warning") return { state: "gust", label: "STRONG GUST" };
+    if (wind.phase === "lull") return { state: "lull", label: "WIND LULL" };
+    if (wind.phase === "recovering") return { state: "recovering", label: "RECOVERING" };
+    return { state: "normal", label: "NORMAL WIND" };
+  }
+
+  function renderWindState() {
+    const display = getWindDisplayState();
+    const intensityPercent = Math.round(wind.intensity * 100);
+    const phaseRemaining = Math.max(
+      0,
+      Math.ceil(WIND_PHASE_DURATIONS[wind.phase] - wind.phaseElapsedSeconds),
+    );
+    let warning = "";
+    if (wind.phase === "gust-warning") warning = `STRONG GUST IN ${phaseRemaining}s`;
+    else if (wind.phase === "lull-warning") warning = `WIND LULL IN ${phaseRemaining}s`;
+
+    windWidget.dataset.state = display.state;
+    if (wind.phase === "gust-warning") windWidget.dataset.warning = "gust";
+    else if (wind.phase === "lull-warning") windWidget.dataset.warning = "lull";
+    else delete windWidget.dataset.warning;
+    machineBoard.dataset.wind = display.state;
+    machineSvg.dataset.wind = display.state;
+    updateText(windConditionReadout, display.label);
+    updateText(windPhaseTimeReadout, `${phaseRemaining}s`);
+    updateText(windIntensityReadout, `${intensityPercent}%`);
+    windMeter.setAttribute("aria-valuenow", String(intensityPercent));
+    windMeter.setAttribute("aria-valuetext", `${intensityPercent}% wind input, ${display.label.toLowerCase()}`);
+    windMeterFill.style.transform = `scaleX(${wind.intensity})`;
+    windWarningReadout.hidden = warning.length === 0;
+    updateText(windWarningReadout, warning);
+
+    machineSvg.style.setProperty("--wind-opacity", (0.12 + wind.intensity * 0.76).toFixed(2));
+    if (settings.motion) {
+      windStreams.setAttribute("stroke-dashoffset", (-wind.streamOffset).toFixed(2));
+      windTurbineLeft.setAttribute("transform", `rotate(${wind.turbineAngle.toFixed(2)})`);
+      windTurbineRight.setAttribute("transform", `rotate(${wind.turbineAngle.toFixed(2)})`);
+    }
   }
 
   function gaugeAngle(rpm) {
@@ -570,6 +731,7 @@
     const currentText = formatRpm(averageRpm);
     updateText(rpmReadout, currentText);
     updateText(couplingRatioReadout, `${1 / COUPLING_RATIO}:1`);
+    renderWindState();
     renderGauge(gauges.left, flywheelSpeed.leftRPM, WHEEL_LIMITS.left, physics.hasBeenDriven);
     renderGauge(gauges.right, flywheelSpeed.rightRPM, WHEEL_LIMITS.right, physics.hasBeenDriven);
 
@@ -648,11 +810,13 @@
   }
 
   function advancePhysicsStep(deltaSeconds) {
+    advanceWindState(deltaSeconds);
     const leftRPM = flywheelSpeed.leftRPM;
     const rightRPM = flywheelSpeed.rightRPM;
     const leftDrag = bearingDrag(leftRPM);
     const rightDrag = bearingDrag(rightRPM);
-    let leftAcceleration = -leftDrag;
+    const windAcceleration = wind.intensity * WIND_MAX_INPUT_RPM_PER_SECOND;
+    let leftAcceleration = -leftDrag + windAcceleration;
     let rightAcceleration = -rightDrag;
 
     if (physics.driveImpulseRPM > 0 && leftRPM < RPM_LIMITS.max) {
@@ -684,7 +848,7 @@
 
     if (physics.stabilizing) {
       leftAcceleration += clamp(
-        (physics.stabilizationTargetRPM - leftRPM) * STABILIZATION_GAIN + leftDrag,
+        (physics.stabilizationTargetRPM - leftRPM) * STABILIZATION_GAIN + leftDrag - windAcceleration,
         -MAX_STABILIZATION_RPM_PER_SECOND,
         MAX_STABILIZATION_RPM_PER_SECOND,
       );
@@ -710,6 +874,7 @@
       RPM_LIMITS.min,
       RPM_LIMITS.max,
     );
+    if (flywheelSpeed.leftRPM > 1 || flywheelSpeed.rightRPM > 1) physics.hasBeenDriven = true;
 
     if (physics.stabilizing &&
         Math.abs(flywheelSpeed.leftRPM - physics.stabilizationTargetRPM) <= 4 &&
