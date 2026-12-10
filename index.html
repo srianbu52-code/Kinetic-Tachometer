@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#090d14">
+    <meta name="description" content="Kinetic Tachometer — an industrial energy game interface.">
+    <title>Kinetic Tachometer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <div class="ambient ambient--blue" aria-hidden="true"></div>
+      <div class="ambient ambient--violet" aria-hidden="true"></div>
+
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Kinetic Tachometer home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 42 42" role="presentation">
+              <path d="M21 3.5 25 8l6-.7 2.2 5.6 5.2 3.1-1.6 5.8 1.6 5.8-5.2 3.1-2.2 5.6-6-.7-4 4.5-4-4.5-6 .7-2.2-5.6-5.2-3.1 1.6-5.8-1.6-5.8 5.2-3.1 2.2-5.6 6 .7z"/>
+              <circle cx="21" cy="21" r="8.5"/>
+              <path d="m22.5 13-5 9h5l-3 7 8-11h-5l2-5z"/>
+            </svg>
+          </span>
+          <span class="brand-name"><span>KINETIC</span><strong>TACHOMETER</strong></span>
+        </a>
+
+        <div class="topbar-status"><span class="status-dot"></span> REACTOR ONLINE</div>
+
+        <section class="hud" aria-label="Game status">
+          <div class="hud-stat">
+            <span class="hud-label">SECTOR</span>
+            <strong class="hud-value hud-value--gold">01</strong>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">SCORE</span>
+            <strong class="hud-value">000<span class="hud-dim">000</span></strong>
+          </div>
+          <div class="hud-stat hud-stat--timer">
+            <span class="hud-label">RUN TIME</span>
+            <strong class="hud-value hud-value--blue">00<span class="hud-colon">:</span>00</strong>
+          </div>
+          <button class="pause-button" type="button" aria-pressed="false">
+            <span class="pause-icon" aria-hidden="true"><i></i><i></i></span>
+            <span class="pause-text">PAUSE</span>
+          </button>
+        </section>
+      </header>
+
+      <section class="playfield" aria-label="Kinetic Tachometer flywheel chamber">
+        <div class="chamber-frame">
+          <div class="chamber-corner chamber-corner--tl"></div>
+          <div class="chamber-corner chamber-corner--tr"></div>
+          <div class="chamber-corner chamber-corner--bl"></div>
+          <div class="chamber-corner chamber-corner--br"></div>
+          <div class="chamber-grid" aria-hidden="true"></div>
+
+          <div class="chamber-heading">
+            <span class="eyebrow"><span class="eyebrow-line"></span> INDUCTION CHAMBER <span class="eyebrow-line"></span></span>
+            <span class="chamber-subtitle">FLYWHEEL ASSEMBLY <b>·</b> MK. IV</span>
+          </div>
+
+          <div class="side-readout side-readout--left" aria-hidden="true">
+            <span class="readout-label">CORE TEMP</span>
+            <strong>284<span>°</span></strong>
+            <span class="readout-unit">KELVIN</span>
+            <span class="readout-meter"><i></i></span>
+          </div>
+          <div class="side-readout side-readout--right" aria-hidden="true">
+            <span class="readout-label">FIELD</span>
+            <strong class="field-value">STABLE</strong>
+            <span class="readout-unit">MAGNETIC LOCK</span>
+            <span class="field-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          </div>
+
+          <div class="flywheel-wrap">
+            <canvas id="flywheel" aria-label="Decorative brass flywheel surrounded by electric energy"></canvas>
+            <div class="core-caption" aria-hidden="true">
+              <span class="core-caption-line"></span>
+              <span>ENERGY CORE</span>
+              <span class="core-caption-line"></span>
+            </div>
+          </div>
+
+          <div class="chamber-footer">
+            <span><i class="tiny-led"></i> SYSTEMS NOMINAL</span>
+            <span class="footer-divider"></span>
+            <span>DRIVE ARRAY <b>04 / 04</b></span>
+          </div>
+          <span class="chamber-coordinate chamber-coordinate--left" aria-hidden="true">X 04.27 <b>/</b> Y 11.08</span>
+          <span class="chamber-coordinate chamber-coordinate--right" aria-hidden="true">KT—001 <b>•</b> 7F3A</span>
+        </div>
+      </section>
+
+      <footer class="bottom-bar">
+        <div class="bottom-brand"><span class="bottom-brand-glyph">✳</span> A MECHANICAL ENERGY EXPERIMENT</div>
+        <div class="power-status"><span class="power-icon" aria-hidden="true"></span><span>POWER</span><strong>STANDBY</strong></div>
+        <div class="bottom-version">BUILD <span>0.1.0</span><i></i> PROTOTYPE</div>
+      </footer>
+    </main>
+  </body>
+</html>
