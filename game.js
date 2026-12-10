@@ -352,18 +352,19 @@
   const idlerRotor = machineSvg.querySelector("#coupling-gear .idler-rotor");
   const rpmReadout = stage.querySelector("#machine-rpm");
   const targetRpmReadout = stage.querySelector("#machine-target-rpm");
-  const leftRpmReadout = stage.querySelector("#machine-left-rpm");
-  const rightRpmReadout = stage.querySelector("#machine-right-rpm");
   const rpmMeter = stage.querySelector(".machine-rpm-track");
   const rpmFill = stage.querySelector("#machine-rpm-fill");
-  const coreStateReadout = stage.querySelector("#machine-core-state");
+  const overallStateReadout = stage.querySelector("#machine-overall-state");
+  const overallStateLabel = stage.querySelector("#machine-overall-label");
+  const machineAlert = stage.querySelector("#machine-alert");
+  const machineAlertDetail = machineAlert?.querySelector("small");
   const selectedActionReadout = stage.querySelector("#selected-action");
   const feedbackReadout = stage.querySelector("#control-feedback");
   const feedbackText = stage.querySelector("#control-feedback b");
   const controlButtons = Array.from(stage.querySelectorAll(".crank-control"));
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const settings = { motion: !reducedMotion, particles: true };
-  const RPM_LIMITS = { min: 0, max: 480, safeMin: 120, safeMax: 300 };
+  const RPM_LIMITS = { min: 0, max: 480, safeMin: 120, safeMax: 300, warning: 360, redline: 420 };
   const ACTION_COOLDOWN_MS = 480;
   const ACCELERATION_STEP_RPM = 80;
   const PRESSURE_RELEASE_STEP_RPM = 110;
@@ -378,17 +379,55 @@
   let effectTimer = 0;
   let pressTimer = 0;
 
+  function getGauge(letter) {
+    const prefix = `gauge-${letter}`;
+    const root = stage.querySelector(`#${prefix}`);
+    const dial = root?.querySelector(".tachometer-dial");
+    const needle = stage.querySelector(`#${prefix}-needle`);
+    const track = stage.querySelector(`#${prefix}-track`);
+    const idleZone = stage.querySelector(`#${prefix}-idle-zone`);
+    const safeZone = stage.querySelector(`#${prefix}-safe-zone`);
+    const warningZone = stage.querySelector(`#${prefix}-warning-zone`);
+    const criticalZone = stage.querySelector(`#${prefix}-critical-zone`);
+    const minorTicks = stage.querySelector(`#${prefix}-minor-ticks`);
+    const majorTicks = stage.querySelector(`#${prefix}-major-ticks`);
+    const labels = stage.querySelector(`#${prefix}-labels`);
+    const rpmReadout = stage.querySelector(`#${prefix}-rpm`);
+    const status = stage.querySelector(`#${prefix}-status`);
+    const statusLabel = status?.querySelector("b");
+    if (!(root instanceof HTMLElement) ||
+        !(dial instanceof SVGSVGElement) ||
+        !(needle instanceof SVGGElement) ||
+        !(track instanceof SVGPathElement) ||
+        !(idleZone instanceof SVGPathElement) ||
+        !(safeZone instanceof SVGPathElement) ||
+        !(warningZone instanceof SVGPathElement) ||
+        !(criticalZone instanceof SVGPathElement) ||
+        !(minorTicks instanceof SVGGElement) ||
+        !(majorTicks instanceof SVGGElement) ||
+        !(labels instanceof SVGGElement) ||
+        !(rpmReadout instanceof HTMLElement) ||
+        !(status instanceof HTMLElement) ||
+        !(statusLabel instanceof HTMLElement)) {
+      throw new Error(`Kinetic Tachometer is missing the Flywheel ${letter.toUpperCase()} gauge components.`);
+    }
+    return { root, dial, needle, track, idleZone, safeZone, warningZone, criticalZone, minorTicks, majorTicks, labels, rpmReadout, status, statusLabel };
+  }
+
+  const gauges = { left: getGauge("a"), right: getGauge("b") };
+
   if (!(machineScreen instanceof HTMLElement) ||
       !(leftRotor instanceof SVGGElement) ||
       !(rightRotor instanceof SVGGElement) ||
       !(idlerRotor instanceof SVGGElement) ||
       !(rpmReadout instanceof HTMLElement) ||
       !(targetRpmReadout instanceof HTMLElement) ||
-      !(leftRpmReadout instanceof HTMLElement) ||
-      !(rightRpmReadout instanceof HTMLElement) ||
       !(rpmMeter instanceof HTMLElement) ||
       !(rpmFill instanceof HTMLElement) ||
-      !(coreStateReadout instanceof HTMLElement) ||
+      !(overallStateReadout instanceof HTMLElement) ||
+      !(overallStateLabel instanceof HTMLElement) ||
+      !(machineAlert instanceof HTMLElement) ||
+      !(machineAlertDetail instanceof HTMLElement) ||
       !(selectedActionReadout instanceof HTMLElement) ||
       !(feedbackReadout instanceof HTMLElement) ||
       !(feedbackText instanceof HTMLElement) ||
@@ -404,16 +443,101 @@
     if (element.textContent !== value) element.textContent = value;
   }
 
+  function gaugeAngle(rpm) {
+    return -135 + (Math.max(RPM_LIMITS.min, Math.min(RPM_LIMITS.max, rpm)) / RPM_LIMITS.max) * 270;
+  }
+
+  function gaugePoint(rpm, radius) {
+    const angle = gaugeAngle(rpm) * (Math.PI / 180);
+    return {
+      x: 100 + Math.cos(angle) * radius,
+      y: 100 + Math.sin(angle) * radius,
+    };
+  }
+
+  function gaugeArc(startRPM, endRPM, radius) {
+    const start = gaugePoint(startRPM, radius);
+    const end = gaugePoint(endRPM, radius);
+    const largeArc = endRPM - startRPM > RPM_LIMITS.max * (180 / 270) ? 1 : 0;
+    return `M${start.x.toFixed(2)} ${start.y.toFixed(2)}A${radius} ${radius} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+  }
+
+  function initializeGauge(gauge) {
+    gauge.track.setAttribute("d", gaugeArc(RPM_LIMITS.min, RPM_LIMITS.max, 77));
+    gauge.idleZone.setAttribute("d", gaugeArc(RPM_LIMITS.min, RPM_LIMITS.safeMin, 77));
+    gauge.safeZone.setAttribute("d", gaugeArc(RPM_LIMITS.safeMin, RPM_LIMITS.safeMax, 77));
+    gauge.warningZone.setAttribute("d", gaugeArc(RPM_LIMITS.safeMax, RPM_LIMITS.redline, 77));
+    gauge.criticalZone.setAttribute("d", gaugeArc(RPM_LIMITS.redline, RPM_LIMITS.max, 77));
+
+    const tickPath = (major) => {
+      const segments = [];
+      for (let rpm = RPM_LIMITS.min; rpm <= RPM_LIMITS.max; rpm += 10) {
+        const isMajor = rpm % 60 === 0;
+        if (isMajor !== major) continue;
+        const inner = gaugePoint(rpm, isMajor ? 65 : 69);
+        const outer = gaugePoint(rpm, 74);
+        segments.push(`M${inner.x.toFixed(2)} ${inner.y.toFixed(2)}L${outer.x.toFixed(2)} ${outer.y.toFixed(2)}`);
+      }
+      return segments.join("");
+    };
+    for (const [group, isMajor] of [[gauge.minorTicks, false], [gauge.majorTicks, true]]) {
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", tickPath(isMajor));
+      group.replaceChildren(path);
+    }
+
+    for (const rpm of [0, 120, 240, 360, 480]) {
+      const point = gaugePoint(rpm, 56);
+      const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      label.setAttribute("x", point.x.toFixed(2));
+      label.setAttribute("y", (point.y + 3).toFixed(2));
+      label.textContent = String(rpm);
+      gauge.labels.append(label);
+    }
+  }
+
+  initializeGauge(gauges.left);
+  initializeGauge(gauges.right);
+
+  function renderGauge(gauge, rpm) {
+    const boundedRPM = Math.max(RPM_LIMITS.min, Math.min(RPM_LIMITS.max, rpm));
+    gauge.needle.setAttribute("transform", `rotate(${gaugeAngle(boundedRPM).toFixed(2)} 100 100)`);
+    updateText(gauge.rpmReadout, formatRpm(boundedRPM));
+
+    const zone = boundedRPM >= RPM_LIMITS.redline
+      ? "critical"
+      : boundedRPM >= RPM_LIMITS.safeMax
+        ? "warning"
+        : boundedRPM >= RPM_LIMITS.safeMin
+          ? "safe"
+          : "idle";
+    if (gauge.root.dataset.zone !== zone) gauge.root.dataset.zone = zone;
+
+    const state = boundedRPM >= RPM_LIMITS.redline
+      ? ["critical", "OVERLOAD"]
+      : boundedRPM >= RPM_LIMITS.warning
+        ? ["warning", "REDLINE APPROACH"]
+        : boundedRPM > RPM_LIMITS.safeMax
+          ? ["warning", "WARNING"]
+          : boundedRPM >= RPM_LIMITS.safeMin
+            ? ["safe", "SAFE"]
+            : boundedRPM > RPM_LIMITS.min
+              ? ["idle", "LOW SPEED"]
+              : ["idle", "IDLE"];
+    if (gauge.status.dataset.state !== state[0]) gauge.status.dataset.state = state[0];
+    updateText(gauge.statusLabel, state[1]);
+    gauge.dial.setAttribute("aria-valuenow", String(Math.round(boundedRPM)));
+    gauge.dial.setAttribute("aria-valuetext", `${formatRpm(boundedRPM)} RPM, ${state[1].toLowerCase()}`);
+  }
+
   function renderMachineState() {
     const averageRpm = (flywheelSpeed.leftRPM + flywheelSpeed.rightRPM) / 2;
     const currentText = formatRpm(averageRpm);
     const targetText = formatRpm(flywheelSpeed.targetRPM);
-    const leftText = formatRpm(flywheelSpeed.leftRPM);
-    const rightText = formatRpm(flywheelSpeed.rightRPM);
     updateText(rpmReadout, currentText);
     updateText(targetRpmReadout, targetText);
-    updateText(leftRpmReadout, leftText);
-    updateText(rightRpmReadout, rightText);
+    renderGauge(gauges.left, flywheelSpeed.leftRPM);
+    renderGauge(gauges.right, flywheelSpeed.rightRPM);
 
     const progress = averageRpm / RPM_LIMITS.max;
     rpmFill.style.transform = `scaleX(${progress})`;
@@ -421,23 +545,39 @@
     rpmMeter.setAttribute("aria-valuetext", `${currentText} RPM`);
 
     const targetDifference = flywheelSpeed.targetRPM - averageRpm;
-    const stateLabel = averageRpm < 1
-      ? "STANDBY"
-      : stabilizing && Math.abs(targetDifference) > 3
-        ? "STABILIZING"
-        : averageRpm > RPM_LIMITS.safeMax
-          ? "HIGH PRESSURE"
-          : targetDifference < -3
-            ? "VENTING"
-            : targetDifference > 3
-              ? "ACCELERATING"
-              : averageRpm >= RPM_LIMITS.safeMin
-                ? "STABLE"
-                : "LOW POWER";
-    const stateTone = stateLabel === "STABLE" ? "is-stable" : stateLabel === "HIGH PRESSURE" ? "is-high" : stateLabel === "VENTING" ? "is-high" : stateLabel === "ACCELERATING" || stateLabel === "STABILIZING" ? "is-rising" : "";
-    updateText(coreStateReadout.querySelector("b"), stateLabel);
-    coreStateReadout.classList.remove("is-stable", "is-high", "is-rising");
-    if (stateTone) coreStateReadout.classList.add(stateTone);
+    const peakRpm = Math.max(flywheelSpeed.leftRPM, flywheelSpeed.rightRPM);
+    const overloadedWheels = [
+      flywheelSpeed.leftRPM >= RPM_LIMITS.redline ? "FLYWHEEL A" : "",
+      flywheelSpeed.rightRPM >= RPM_LIMITS.redline ? "FLYWHEEL B" : "",
+    ].filter(Boolean);
+    const stateLabel = peakRpm >= RPM_LIMITS.redline
+      ? "OVERLOAD"
+      : peakRpm >= RPM_LIMITS.warning
+        ? "REDLINE APPROACH"
+        : stabilizing && Math.abs(targetDifference) > 3
+          ? "STABILIZING"
+          : averageRpm > RPM_LIMITS.safeMax
+            ? "HIGH PRESSURE"
+            : targetDifference < -3
+              ? "VENTING"
+              : targetDifference > 3
+                ? "ACCELERATING"
+                : averageRpm >= RPM_LIMITS.safeMin
+                  ? "STABLE"
+                  : averageRpm > RPM_LIMITS.min
+                    ? "LOW POWER"
+                    : "STANDBY";
+    const stateTone = stateLabel === "OVERLOAD" ? "overload"
+      : stateLabel === "REDLINE APPROACH" || stateLabel === "HIGH PRESSURE" ? "warning"
+        : stateLabel === "STABLE" ? "stable"
+          : stateLabel === "STANDBY" || stateLabel === "LOW POWER" ? "standby"
+            : "active";
+    if (overallStateReadout.dataset.state !== stateTone) overallStateReadout.dataset.state = stateTone;
+    updateText(overallStateLabel, stateLabel);
+    machineAlert.hidden = overloadedWheels.length === 0;
+    if (overloadedWheels.length > 0) {
+      updateText(machineAlertDetail, `${overloadedWheels.join(" + ")} // REDLINE ${RPM_LIMITS.redline} RPM`);
+    }
 
     if (stabilizing &&
         Math.abs(flywheelSpeed.leftRPM - flywheelSpeed.targetRPM) < 1 &&

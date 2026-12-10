@@ -134,20 +134,71 @@
               <button class="close-button" type="button" data-action="home" aria-label="Exit to main menu">×</button>
             </header>
 
-            <div class="machine-hud" aria-label="Live chamber telemetry">
-              <div class="machine-readout"><span>SECTOR</span><strong>01 <small>INDUCTION</small></strong></div>
-              <div class="machine-readout machine-readout--rpm">
-                <span>TACHOMETER</span>
-                <div class="machine-rpm-row"><strong><b id="machine-rpm">000</b> <small>RPM</small></strong><span>SET <b id="machine-target-rpm">000</b></span></div>
-                <div class="machine-rpm-track" role="meter" aria-label="Flywheel speed" aria-valuemin="0" aria-valuemax="480" aria-valuenow="0"><i id="machine-rpm-fill"></i></div>
-                <div class="machine-rpm-pair"><span>A <b id="machine-left-rpm">000</b></span><span>B <b id="machine-right-rpm">000</b></span></div>
+            <div class="machine-hud" aria-label="Live flywheel tachometers and machine status">
+              <article class="tachometer-gauge" id="gauge-a" data-zone="idle" aria-label="Flywheel A tachometer">
+                <header class="gauge-header"><h3>FLYWHEEL A</h3><span>DRIVE A</span></header>
+                <svg class="tachometer-dial" viewBox="0 0 200 200" role="meter" aria-label="Flywheel A RPM gauge" aria-valuemin="0" aria-valuemax="480" aria-valuenow="0" aria-valuetext="000 RPM, idle">
+                  <circle class="gauge-well" cx="100" cy="100" r="91"/>
+                  <path id="gauge-a-track" class="gauge-track"/>
+                  <path id="gauge-a-idle-zone" class="gauge-zone gauge-zone--idle"/>
+                  <path id="gauge-a-safe-zone" class="gauge-zone gauge-zone--safe"/>
+                  <path id="gauge-a-warning-zone" class="gauge-zone gauge-zone--warning"/>
+                  <path id="gauge-a-critical-zone" class="gauge-zone gauge-zone--critical"/>
+                  <g id="gauge-a-minor-ticks" class="gauge-ticks gauge-ticks--minor"></g>
+                  <g id="gauge-a-major-ticks" class="gauge-ticks gauge-ticks--major"></g>
+                  <g id="gauge-a-labels" class="gauge-labels"></g>
+                  <g id="gauge-a-needle" class="gauge-needle" transform="rotate(-135 100 100)">
+                    <path d="M100 106 96 53 100 40 104 53Z" class="gauge-needle-blade"/>
+                    <path d="M100 103V46" class="gauge-needle-highlight"/>
+                    <circle cx="100" cy="100" r="10" class="gauge-needle-cap"/>
+                    <circle cx="100" cy="100" r="3" class="gauge-needle-pin"/>
+                  </g>
+                </svg>
+                <div class="gauge-readout"><strong id="gauge-a-rpm">000</strong><span>RPM</span></div>
+                <div class="gauge-limit">SAFE MAX <b>300 RPM</b></div>
+                <div class="gauge-status" id="gauge-a-status" data-state="idle"><i></i><b>IDLE</b></div>
+              </article>
+
+              <div class="machine-summary">
+                <span class="summary-sector">SECTOR 01 <i></i> LINKED DRIVE</span>
+                <div class="summary-overall" id="machine-overall-state" data-state="standby" role="status">
+                  <i></i><strong id="machine-overall-label">STANDBY</strong>
+                </div>
+                <div class="summary-speed"><strong id="machine-rpm">000</strong><span>AVERAGE RPM</span></div>
+                <div class="summary-target"><span>TARGET</span><b id="machine-target-rpm">000</b><span>MAX 480 RPM</span></div>
+                <div class="machine-rpm-track" role="meter" aria-label="Average flywheel speed" aria-valuemin="0" aria-valuemax="480" aria-valuenow="0"><i id="machine-rpm-fill"></i></div>
+                <span class="summary-safe-band">SAFE BAND <b>120—300 RPM</b></span>
               </div>
-              <div class="machine-readout machine-readout--state"><span>CORE STATE</span><strong class="machine-standby" id="machine-core-state"><i></i><b>STANDBY</b></strong></div>
+
+              <article class="tachometer-gauge" id="gauge-b" data-zone="idle" aria-label="Flywheel B tachometer">
+                <header class="gauge-header"><h3>FLYWHEEL B</h3><span>DRIVE B</span></header>
+                <svg class="tachometer-dial" viewBox="0 0 200 200" role="meter" aria-label="Flywheel B RPM gauge" aria-valuemin="0" aria-valuemax="480" aria-valuenow="0" aria-valuetext="000 RPM, idle">
+                  <circle class="gauge-well" cx="100" cy="100" r="91"/>
+                  <path id="gauge-b-track" class="gauge-track"/>
+                  <path id="gauge-b-idle-zone" class="gauge-zone gauge-zone--idle"/>
+                  <path id="gauge-b-safe-zone" class="gauge-zone gauge-zone--safe"/>
+                  <path id="gauge-b-warning-zone" class="gauge-zone gauge-zone--warning"/>
+                  <path id="gauge-b-critical-zone" class="gauge-zone gauge-zone--critical"/>
+                  <g id="gauge-b-minor-ticks" class="gauge-ticks gauge-ticks--minor"></g>
+                  <g id="gauge-b-major-ticks" class="gauge-ticks gauge-ticks--major"></g>
+                  <g id="gauge-b-labels" class="gauge-labels"></g>
+                  <g id="gauge-b-needle" class="gauge-needle" transform="rotate(-135 100 100)">
+                    <path d="M100 106 96 53 100 40 104 53Z" class="gauge-needle-blade"/>
+                    <path d="M100 103V46" class="gauge-needle-highlight"/>
+                    <circle cx="100" cy="100" r="10" class="gauge-needle-cap"/>
+                    <circle cx="100" cy="100" r="3" class="gauge-needle-pin"/>
+                  </g>
+                </svg>
+                <div class="gauge-readout"><strong id="gauge-b-rpm">000</strong><span>RPM</span></div>
+                <div class="gauge-limit">SAFE MAX <b>300 RPM</b></div>
+                <div class="gauge-status" id="gauge-b-status" data-state="idle"><i></i><b>IDLE</b></div>
+              </article>
             </div>
 
             <div class="machine-board">
               <span class="machine-label machine-label--left">DRIVE A <b>PRIMARY FLYWHEEL</b></span>
               <span class="machine-label machine-label--right">DRIVE B <b>SECONDARY FLYWHEEL</b></span>
+              <div class="machine-alert" id="machine-alert" role="alert" aria-live="assertive" hidden><span>⚠</span><b>OVERLOAD</b><small>REDLINE EXCEEDED</small></div>
               <svg id="machine-art" viewBox="0 0 1200 600" role="img" aria-labelledby="machine-art-title machine-art-description">
                 <title id="machine-art-title">Induction chamber twin-flywheel assembly</title>
                 <desc id="machine-art-description">Two rotating brass flywheels turn around blue and violet energy cores, linked by a central gear and drive shaft, with a working crank arm.</desc>
