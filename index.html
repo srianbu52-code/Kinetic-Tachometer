@@ -134,10 +134,15 @@
               <button class="close-button" type="button" data-action="home" aria-label="Exit to main menu">×</button>
             </header>
 
-            <div class="machine-hud" aria-label="Reserved chamber telemetry">
+            <div class="machine-hud" aria-label="Live chamber telemetry">
               <div class="machine-readout"><span>SECTOR</span><strong>01 <small>INDUCTION</small></strong></div>
-              <div class="machine-readout machine-readout--rpm"><span>TACHOMETER</span><strong>— — — <small>RPM</small></strong></div>
-              <div class="machine-readout"><span>CORE STATE</span><strong class="machine-standby"><i></i> STANDBY</strong></div>
+              <div class="machine-readout machine-readout--rpm">
+                <span>TACHOMETER</span>
+                <div class="machine-rpm-row"><strong><b id="machine-rpm">000</b> <small>RPM</small></strong><span>SET <b id="machine-target-rpm">000</b></span></div>
+                <div class="machine-rpm-track" role="meter" aria-label="Flywheel speed" aria-valuemin="0" aria-valuemax="480" aria-valuenow="0"><i id="machine-rpm-fill"></i></div>
+                <div class="machine-rpm-pair"><span>A <b id="machine-left-rpm">000</b></span><span>B <b id="machine-right-rpm">000</b></span></div>
+              </div>
+              <div class="machine-readout machine-readout--state"><span>CORE STATE</span><strong class="machine-standby" id="machine-core-state"><i></i><b>STANDBY</b></strong></div>
             </div>
 
             <div class="machine-board">
@@ -196,8 +201,7 @@
                 <path id="machine-shaft-highlight" d="M350 296 H850" fill="none" stroke="#7ee5ff" stroke-width="2" stroke-linecap="round" opacity=".35"/>
 
                 <g id="wheel-left" transform="translate(350 300)">
-                  <g class="machine-rotor">
-                    <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="36s" repeatCount="indefinite"/>
+                  <g class="machine-rotor" transform="rotate(0)">
                     <path id="wheel-teeth-left" class="machine-gear-tooth" fill="url(#machine-brass-dark)" stroke="url(#machine-brass)" stroke-width="3"/>
                     <circle r="164" fill="none" stroke="url(#machine-brass)" stroke-width="3"/>
                     <circle r="153" fill="none" stroke="#9e793d" stroke-width="1.5" opacity=".72"/>
@@ -223,8 +227,7 @@
                 </g>
 
                 <g id="wheel-right" transform="translate(850 300)">
-                  <g class="machine-rotor">
-                    <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="36s" repeatCount="indefinite"/>
+                  <g class="machine-rotor" transform="rotate(0)">
                     <path id="wheel-teeth-right" class="machine-gear-tooth" fill="url(#machine-brass-dark)" stroke="url(#machine-brass)" stroke-width="3"/>
                     <circle r="164" fill="none" stroke="url(#machine-brass)" stroke-width="3"/>
                     <circle r="153" fill="none" stroke="#9e793d" stroke-width="1.5" opacity=".72"/>
@@ -271,8 +274,7 @@
                 </g>
 
                 <g id="coupling-gear" transform="translate(600 300)">
-                  <g class="idler-rotor">
-                    <animateTransform attributeName="transform" type="rotate" from="0" to="-360" dur="18s" repeatCount="indefinite"/>
+                  <g class="idler-rotor" transform="rotate(0)">
                     <path id="coupling-teeth" class="machine-gear-tooth" fill="url(#machine-brass-dark)" stroke="url(#machine-brass)" stroke-width="3"/>
                     <circle r="78" fill="none" stroke="url(#machine-brass)" stroke-width="3"/>
                     <circle r="51" fill="none" stroke="#c49a52" stroke-width="2"/>
@@ -291,6 +293,26 @@
               </svg>
               <div class="machine-board-caption"><span></span> DRIVE TRAIN // LINKAGE PREVIEW <span></span></div>
             </div>
+
+            <section class="machine-controls" aria-label="Momentum crank control system">
+              <div class="control-feedback" aria-live="polite" aria-atomic="true">
+                <span class="control-eyebrow">SELECTED ACTION</span>
+                <strong id="selected-action">AWAITING INPUT</strong>
+                <span class="control-feedback-message" id="control-feedback"><i></i><b>READY TO ENGAGE</b></span>
+              </div>
+              <div class="control-buttons" role="group" aria-label="Flywheel controls. Keyboard shortcuts A, S, and D.">
+                <button class="crank-control crank-control--accelerate" type="button" data-control="accelerate" aria-keyshortcuts="A" aria-pressed="false">
+                  <span class="control-key">A</span><strong>ACCELERATE</strong><small>+80 RPM</small>
+                </button>
+                <button class="crank-control crank-control--stabilize" type="button" data-control="stabilize" aria-keyshortcuts="S" aria-pressed="false">
+                  <span class="control-key">S</span><strong>STABILIZE</strong><small>SAFE BAND</small>
+                </button>
+                <button class="crank-control crank-control--release" type="button" data-control="release" aria-keyshortcuts="D" aria-pressed="false">
+                  <span class="control-key">D</span><strong>RELEASE PRESSURE</strong><small>−110 RPM</small>
+                </button>
+              </div>
+              <div class="control-hint">OPERATING WINDOW <b>120—300 RPM</b><span></span> PRESS <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></div>
+            </section>
           </div>
         </section>
 
@@ -317,10 +339,10 @@
                 </article>
                 <article class="instruction-card">
                   <span class="instruction-number">03</span><span class="instruction-glyph instruction-glyph--energy" aria-hidden="true">ϟ</span>
-                  <h3>AWAKEN THE CORE</h3><p>Follow the on-screen controls once a sector is commissioned. Operator controls are introduced in the next stage.</p>
+                  <h3>OPERATE THE CRANK</h3><p>Use A / S / D or the controls to accelerate, stabilize in the 120–300 RPM safe band, or release pressure.</p>
                 </article>
               </div>
-              <div class="manual-note"><span class="status-dot"></span> TRAINING RECORD // CHAMBER CONTROLS NOT YET COMMISSIONED</div>
+              <div class="manual-note"><span class="status-dot"></span> CRANK KEYS // A ACCELERATE · S STABILIZE · D RELEASE PRESSURE</div>
             </div>
           </div>
         </section>

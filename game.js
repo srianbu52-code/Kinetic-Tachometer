@@ -346,18 +346,228 @@
   drawFlywheel();
 
   const screens = Array.from(stage.querySelectorAll(".screen"));
+  const machineScreen = stage.querySelector("#screen-machine");
+  const leftRotor = machineSvg.querySelector("#wheel-left .machine-rotor");
+  const rightRotor = machineSvg.querySelector("#wheel-right .machine-rotor");
+  const idlerRotor = machineSvg.querySelector("#coupling-gear .idler-rotor");
+  const rpmReadout = stage.querySelector("#machine-rpm");
+  const targetRpmReadout = stage.querySelector("#machine-target-rpm");
+  const leftRpmReadout = stage.querySelector("#machine-left-rpm");
+  const rightRpmReadout = stage.querySelector("#machine-right-rpm");
+  const rpmMeter = stage.querySelector(".machine-rpm-track");
+  const rpmFill = stage.querySelector("#machine-rpm-fill");
+  const coreStateReadout = stage.querySelector("#machine-core-state");
+  const selectedActionReadout = stage.querySelector("#selected-action");
+  const feedbackReadout = stage.querySelector("#control-feedback");
+  const feedbackText = stage.querySelector("#control-feedback b");
+  const controlButtons = Array.from(stage.querySelectorAll(".crank-control"));
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const settings = { motion: !reducedMotion, particles: true };
+  const RPM_LIMITS = { min: 0, max: 480, safeMin: 120, safeMax: 300 };
+  const ACTION_COOLDOWN_MS = 480;
+  const ACCELERATION_STEP_RPM = 80;
+  const PRESSURE_RELEASE_STEP_RPM = 110;
+  const VISUAL_DEGREES_PER_RPM_SECOND = 0.75;
+  const flywheelSpeed = { leftRPM: 0, rightRPM: 0, targetRPM: 0 };
+  const rotorAngle = { left: 0, right: 0, idler: 0 };
+  let actionLocked = false;
+  let stabilizing = false;
+  let machineFrameId = 0;
+  let previousFrameTime = 0;
+  let cooldownTimer = 0;
+  let effectTimer = 0;
+  let pressTimer = 0;
+
+  if (!(machineScreen instanceof HTMLElement) ||
+      !(leftRotor instanceof SVGGElement) ||
+      !(rightRotor instanceof SVGGElement) ||
+      !(idlerRotor instanceof SVGGElement) ||
+      !(rpmReadout instanceof HTMLElement) ||
+      !(targetRpmReadout instanceof HTMLElement) ||
+      !(leftRpmReadout instanceof HTMLElement) ||
+      !(rightRpmReadout instanceof HTMLElement) ||
+      !(rpmMeter instanceof HTMLElement) ||
+      !(rpmFill instanceof HTMLElement) ||
+      !(coreStateReadout instanceof HTMLElement) ||
+      !(selectedActionReadout instanceof HTMLElement) ||
+      !(feedbackReadout instanceof HTMLElement) ||
+      !(feedbackText instanceof HTMLElement) ||
+      controlButtons.length !== 3) {
+    throw new Error("Kinetic Tachometer is missing one or more crank controls or speed readouts.");
+  }
+
+  function formatRpm(value) {
+    return String(Math.round(value)).padStart(3, "0");
+  }
+
+  function updateText(element, value) {
+    if (element.textContent !== value) element.textContent = value;
+  }
+
+  function renderMachineState() {
+    const averageRpm = (flywheelSpeed.leftRPM + flywheelSpeed.rightRPM) / 2;
+    const currentText = formatRpm(averageRpm);
+    const targetText = formatRpm(flywheelSpeed.targetRPM);
+    const leftText = formatRpm(flywheelSpeed.leftRPM);
+    const rightText = formatRpm(flywheelSpeed.rightRPM);
+    updateText(rpmReadout, currentText);
+    updateText(targetRpmReadout, targetText);
+    updateText(leftRpmReadout, leftText);
+    updateText(rightRpmReadout, rightText);
+
+    const progress = averageRpm / RPM_LIMITS.max;
+    rpmFill.style.transform = `scaleX(${progress})`;
+    rpmMeter.setAttribute("aria-valuenow", String(Math.round(averageRpm)));
+    rpmMeter.setAttribute("aria-valuetext", `${currentText} RPM`);
+
+    const targetDifference = flywheelSpeed.targetRPM - averageRpm;
+    const stateLabel = averageRpm < 1
+      ? "STANDBY"
+      : stabilizing && Math.abs(targetDifference) > 3
+        ? "STABILIZING"
+        : averageRpm > RPM_LIMITS.safeMax
+          ? "HIGH PRESSURE"
+          : targetDifference < -3
+            ? "VENTING"
+            : targetDifference > 3
+              ? "ACCELERATING"
+              : averageRpm >= RPM_LIMITS.safeMin
+                ? "STABLE"
+                : "LOW POWER";
+    const stateTone = stateLabel === "STABLE" ? "is-stable" : stateLabel === "HIGH PRESSURE" ? "is-high" : stateLabel === "VENTING" ? "is-high" : stateLabel === "ACCELERATING" || stateLabel === "STABILIZING" ? "is-rising" : "";
+    updateText(coreStateReadout.querySelector("b"), stateLabel);
+    coreStateReadout.classList.remove("is-stable", "is-high", "is-rising");
+    if (stateTone) coreStateReadout.classList.add(stateTone);
+
+    if (stabilizing &&
+        Math.abs(flywheelSpeed.leftRPM - flywheelSpeed.targetRPM) < 1 &&
+        Math.abs(flywheelSpeed.rightRPM - flywheelSpeed.targetRPM) < 1) {
+      updateText(feedbackText, "SAFE RANGE REACHED");
+      feedbackReadout.dataset.tone = "blue";
+      stabilizing = false;
+    }
+
+  }
+
+  function updateRotors(deltaSeconds) {
+    const leftSpeed = flywheelSpeed.leftRPM * VISUAL_DEGREES_PER_RPM_SECOND;
+    const rightSpeed = flywheelSpeed.rightRPM * VISUAL_DEGREES_PER_RPM_SECOND;
+    const sharedSpeed = (flywheelSpeed.leftRPM + flywheelSpeed.rightRPM) / 2;
+    rotorAngle.left = (rotorAngle.left + leftSpeed * deltaSeconds) % 360;
+    rotorAngle.right = (rotorAngle.right + rightSpeed * deltaSeconds) % 360;
+    rotorAngle.idler = (rotorAngle.idler - sharedSpeed * VISUAL_DEGREES_PER_RPM_SECOND * 2 * deltaSeconds) % 360;
+    leftRotor.setAttribute("transform", `rotate(${rotorAngle.left.toFixed(2)})`);
+    rightRotor.setAttribute("transform", `rotate(${rotorAngle.right.toFixed(2)})`);
+    idlerRotor.setAttribute("transform", `rotate(${rotorAngle.idler.toFixed(2)})`);
+  }
+
+  function runMachineFrame(timestamp) {
+    machineFrameId = 0;
+    if (!machineScreen.classList.contains("is-active")) return;
+
+    const deltaSeconds = previousFrameTime === 0 ? 0 : Math.min((timestamp - previousFrameTime) / 1000, 0.05);
+    previousFrameTime = timestamp;
+    const blend = 1 - Math.exp(-deltaSeconds / 0.9);
+    flywheelSpeed.leftRPM += (flywheelSpeed.targetRPM - flywheelSpeed.leftRPM) * blend;
+    flywheelSpeed.rightRPM += (flywheelSpeed.targetRPM - flywheelSpeed.rightRPM) * blend;
+    flywheelSpeed.leftRPM = Math.max(RPM_LIMITS.min, Math.min(RPM_LIMITS.max, flywheelSpeed.leftRPM));
+    flywheelSpeed.rightRPM = Math.max(RPM_LIMITS.min, Math.min(RPM_LIMITS.max, flywheelSpeed.rightRPM));
+
+    if (settings.motion && deltaSeconds > 0) updateRotors(deltaSeconds);
+    renderMachineState();
+    machineFrameId = window.requestAnimationFrame(runMachineFrame);
+  }
+
+  function startMachineLoop() {
+    if (machineFrameId) window.cancelAnimationFrame(machineFrameId);
+    previousFrameTime = 0;
+    machineFrameId = window.requestAnimationFrame(runMachineFrame);
+  }
+
+  function stopMachineLoop() {
+    if (machineFrameId) window.cancelAnimationFrame(machineFrameId);
+    machineFrameId = 0;
+    previousFrameTime = 0;
+  }
+
+  function activateControl(action) {
+    if (!machineScreen.classList.contains("is-active") || actionLocked) return;
+    const button = controlButtons.find((control) => control.dataset.control === action);
+    if (!(button instanceof HTMLButtonElement) || button.disabled) return;
+
+    let message = "";
+    let tone = "gold";
+    stabilizing = false;
+
+    if (action === "accelerate") {
+      flywheelSpeed.targetRPM = Math.min(RPM_LIMITS.max, flywheelSpeed.targetRPM + ACCELERATION_STEP_RPM);
+      message = `SPEED INCREASED · TARGET ${formatRpm(flywheelSpeed.targetRPM)} RPM`;
+      tone = "blue";
+    } else if (action === "stabilize") {
+      const currentRpm = (flywheelSpeed.leftRPM + flywheelSpeed.rightRPM) / 2;
+      flywheelSpeed.targetRPM = currentRpm < RPM_LIMITS.safeMin
+        ? RPM_LIMITS.safeMin
+        : currentRpm > RPM_LIMITS.safeMax
+          ? RPM_LIMITS.safeMax
+          : Math.round(currentRpm);
+      message = `STABILIZING · SAFE BAND ${RPM_LIMITS.safeMin}—${RPM_LIMITS.safeMax} RPM`;
+      tone = "blue";
+      stabilizing = true;
+    } else if (action === "release") {
+      flywheelSpeed.targetRPM = Math.max(RPM_LIMITS.min, flywheelSpeed.targetRPM - PRESSURE_RELEASE_STEP_RPM);
+      message = `PRESSURE RELEASED · TARGET ${formatRpm(flywheelSpeed.targetRPM)} RPM`;
+      tone = "violet";
+    } else {
+      return;
+    }
+
+    const label = button.querySelector("strong");
+    updateText(selectedActionReadout, label ? label.textContent.trim() : action.toUpperCase());
+    for (const control of controlButtons) {
+      const selected = control === button;
+      control.setAttribute("aria-pressed", String(selected));
+      control.classList.remove("is-pressed");
+    }
+    button.classList.add("is-pressed");
+    if (pressTimer) window.clearTimeout(pressTimer);
+    pressTimer = window.setTimeout(() => {
+      button.classList.remove("is-pressed");
+      pressTimer = 0;
+    }, 170);
+    updateText(feedbackText, message);
+    feedbackReadout.dataset.tone = tone;
+
+    machineBoard.classList.remove("is-accelerating", "is-stabilizing", "is-releasing");
+    machineBoard.classList.add(`is-${action === "release" ? "releasing" : action}`);
+    if (effectTimer) window.clearTimeout(effectTimer);
+    effectTimer = window.setTimeout(() => {
+      machineBoard.classList.remove("is-accelerating", "is-stabilizing", "is-releasing");
+      effectTimer = 0;
+    }, 850);
+
+    actionLocked = true;
+    updateControlAvailability();
+    if (cooldownTimer) window.clearTimeout(cooldownTimer);
+    cooldownTimer = window.setTimeout(() => {
+      actionLocked = false;
+      cooldownTimer = 0;
+      updateControlAvailability();
+    }, ACTION_COOLDOWN_MS);
+    renderMachineState();
+  }
+
+  function updateControlAvailability() {
+    for (const button of controlButtons) {
+      const atUpperLimit = button.dataset.control === "accelerate" && flywheelSpeed.targetRPM >= RPM_LIMITS.max;
+      const atLowerLimit = button.dataset.control === "release" && flywheelSpeed.targetRPM <= RPM_LIMITS.min;
+      button.disabled = actionLocked || atUpperLimit || atLowerLimit;
+    }
+  }
 
   function applySettings() {
     shell.classList.toggle("motion-off", !settings.motion);
     shell.classList.toggle("motion-user-enabled", settings.motion && reducedMotion);
     shell.classList.toggle("effects-off", !settings.particles);
-    if (settings.motion && document.querySelector("#screen-machine")?.classList.contains("is-active")) {
-      machineSvg.unpauseAnimations();
-    } else {
-      machineSvg.pauseAnimations();
-    }
     for (const [name, enabled] of Object.entries(settings)) {
       const toggle = stage.querySelector(`[data-setting="${name}"]`);
       if (!(toggle instanceof HTMLButtonElement)) continue;
@@ -379,8 +589,8 @@
       screen.setAttribute("aria-hidden", String(!active));
       screen.inert = !active;
     }
-    if (name === "machine" && settings.motion) machineSvg.unpauseAnimations();
-    else machineSvg.pauseAnimations();
+    if (name === "machine") startMachineLoop();
+    else stopMachineLoop();
 
     const heading = next.querySelector("h1, h2");
     if (heading instanceof HTMLElement) {
@@ -395,8 +605,13 @@
 
   stage.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return;
-    const control = event.target.closest("[data-screen], [data-action], [data-setting]");
+    const control = event.target.closest("[data-screen], [data-action], [data-setting], [data-control]");
     if (!(control instanceof HTMLButtonElement)) return;
+
+    if (control.dataset.control) {
+      activateControl(control.dataset.control);
+      return;
+    }
 
     const screenName = control.dataset.screen;
     if (screenName) {
@@ -430,10 +645,22 @@
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !document.querySelector("#screen-menu")?.classList.contains("is-active")) {
       returnToMenu();
+      return;
+    }
+
+    if (event.repeat || !machineScreen.classList.contains("is-active")) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"))) return;
+    const action = { a: "accelerate", s: "stabilize", d: "release" }[event.key.toLowerCase()];
+    if (action) {
+      event.preventDefault();
+      activateControl(action);
     }
   });
 
   applySettings();
+  renderMachineState();
+  updateControlAvailability();
   for (const screen of screens) {
     screen.inert = !screen.classList.contains("is-active");
   }
