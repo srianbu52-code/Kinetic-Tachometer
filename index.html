@@ -91,8 +91,8 @@
             <header class="panel-header">
               <button class="back-button" type="button" data-action="home"><span aria-hidden="true">←</span> MAIN MENU</button>
               <div class="panel-heading">
-                <span class="panel-kicker">MISSION BRIEFING <i></i> SECTOR 01</span>
-                <h2 id="briefing-title">THE FIRST IGNITION</h2>
+                <span class="panel-kicker">LEVEL 01 BRIEFING <i></i> TRAINING CHAMBER</span>
+                <h2 id="briefing-title">THE FIRST ROTATION</h2>
               </div>
               <button class="close-button" type="button" data-action="home" aria-label="Close briefing">×</button>
             </header>
@@ -105,17 +105,17 @@
                 <span class="briefing-visual-label">CORE // 01</span>
               </div>
               <article class="briefing-copy">
-                <span class="eyebrow-label"><i></i> FIRST LIGHT INITIATIVE</span>
-                <h3>Bring the chamber<br><em>back to life.</em></h3>
-                <p>The induction chamber is standing by. Sector 01 is your first step into a world of brass machinery and untamed energy.</p>
-                <p>Review the operating protocol, then prepare to awaken the kinetic core.</p>
+                <span class="eyebrow-label"><i></i> MECHANICAL TRAINING PROTOCOL</span>
+                <h3>Master the first<br><em>rotation.</em></h3>
+                <p>Learn to drive, balance, and safely brake two linked flywheels in the induction chamber.</p>
+                <p>Hold both gauges inside their green safe bands for 30 seconds. Training conditions keep wind normal and gravity down.</p>
                 <div class="briefing-specs">
-                  <div><span>SECTOR</span><strong>01 <small>/ 04</small></strong></div>
-                  <div><span>CHAMBER</span><strong>INDUCTION</strong></div>
-                  <div><span>STATUS</span><strong class="spec-ready"><i></i> READY</strong></div>
+                  <div><span>LEVEL</span><strong>01 <small>/ 04</small></strong></div>
+                  <div><span>OBJECTIVE</span><strong>SAFE HOLD · 30 SEC</strong></div>
+                  <div><span>CONDITIONS</span><strong class="spec-ready"><i></i> TRAINING</strong></div>
                 </div>
                 <div class="briefing-actions">
-                  <button class="briefing-launch" type="button" data-screen="machine"><span>ENTER CHAMBER</span><b aria-hidden="true">↗</b></button>
+                  <button class="briefing-launch" type="button" data-screen="machine"><span>BEGIN LEVEL 01</span><b aria-hidden="true">↗</b></button>
                   <button class="text-action" type="button" data-screen="instructions">REVIEW OPERATING PROTOCOL <span aria-hidden="true">↗</span></button>
                 </div>
               </article>
@@ -128,8 +128,8 @@
             <header class="machine-topbar">
               <button class="back-button" type="button" data-screen="briefing"><span aria-hidden="true">←</span> BRIEFING</button>
               <div class="machine-title">
-                <span>SECTOR 01 <i></i> PRE-FLIGHT</span>
-                <h2 id="machine-screen-title">INDUCTION CHAMBER</h2>
+                <span>LEVEL 01 <i></i> TRAINING MODE</span>
+                <h2 id="machine-screen-title">THE FIRST ROTATION</h2>
               </div>
               <button class="close-button" type="button" data-action="home" aria-label="Exit to main menu">×</button>
             </header>
@@ -431,9 +431,37 @@
                   <span class="control-key">D</span><strong>RELEASE PRESSURE</strong><small>CONTROLLED BRAKE</small>
                 </button>
               </div>
-              <div class="control-hint">OPERATING WINDOW <b>120—300 RPM</b><span></span> PRESS <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></div>
+              <div class="control-hint level-hud" id="level-hud" aria-label="Level 1 tutorial and survival objective">
+                <div class="tutorial-hud" id="tutorial-hud">
+                  <span class="tutorial-step-index" id="tutorial-step-index">STEP 1 / 4</span>
+                  <span class="tutorial-step-name" id="tutorial-step-name">UNDERSTAND THE MACHINE</span>
+                  <button class="tutorial-next" id="tutorial-next" type="button" data-action="tutorial-next">CONTINUE <span aria-hidden="true">→</span></button>
+                </div>
+                <div class="survival-hud" id="survival-hud" hidden>
+                  <span class="survival-label">SAFE HOLD</span>
+                  <div class="survival-track" id="survival-track" role="progressbar" aria-label="Level 1 survival progress" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" aria-valuetext="Waiting for both flywheels to reach their safe bands"><i id="survival-fill"></i></div>
+                  <strong class="survival-time" id="survival-time">00:00 / 00:30</strong>
+                  <span class="survival-state" id="survival-state">TUTORIAL</span>
+                </div>
+              </div>
             </section>
           </div>
+          <section class="level-result" id="level-result" role="dialog" aria-modal="true" aria-labelledby="level-result-title" aria-describedby="level-result-message" hidden>
+            <div class="level-result-card">
+              <span class="level-result-kicker" id="level-result-kicker">LEVEL 01 · THE FIRST ROTATION</span>
+              <h2 id="level-result-title" tabindex="-1">LEVEL COMPLETED</h2>
+              <p class="level-result-message" id="level-result-message">Both flywheels held their safe operating range.</p>
+              <div class="result-stars" id="result-stars" data-stars="3" aria-label="3 out of 3 stars">
+                <span aria-hidden="true">★</span><span aria-hidden="true">★</span><span aria-hidden="true">★</span>
+              </div>
+              <div class="level-result-score"><span>FINAL SCORE</span><strong id="level-result-score">0</strong></div>
+              <div class="level-result-actions">
+                <button class="result-button result-button--primary" id="result-retry" type="button" data-action="replay-level">RETRY LEVEL</button>
+                <button class="result-button" id="result-next" type="button" data-action="next-level">NEXT LEVEL</button>
+                <button class="result-button" id="result-level-select" type="button" data-action="level-select">LEVEL SELECT</button>
+              </div>
+            </div>
+          </section>
         </section>
 
         <section class="screen screen--panel" id="screen-instructions" aria-labelledby="instructions-title" aria-hidden="true">
@@ -478,10 +506,11 @@
               <button class="close-button" type="button" data-action="home" aria-label="Close level select">×</button>
             </header>
             <div class="level-grid">
+              <p class="levels-notice" id="levels-notice" role="status" hidden></p>
               <article class="level-card level-card--available">
                 <div class="level-card-top"><span class="level-number">01</span><span class="level-status"><i></i> AVAILABLE</span></div>
                 <div class="level-emblem" aria-hidden="true"><span>✳</span></div>
-                <h3>INDUCTION</h3><p>The first ignition. Establish a connection with the kinetic core.</p>
+                <h3>THE FIRST ROTATION</h3><p>Learn the linked flywheels and hold both safe bands for 30 seconds.</p>
                 <button class="level-open" type="button" data-screen="briefing">OPEN BRIEFING <span aria-hidden="true">→</span></button>
               </article>
               <article class="level-card level-card--locked" aria-label="Sector 02, locked">
