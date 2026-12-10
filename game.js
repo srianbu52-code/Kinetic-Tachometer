@@ -382,6 +382,30 @@
   const screens = Array.from(stage.querySelectorAll(".screen"));
   const machineScreen = stage.querySelector("#screen-machine");
   const machineShell = machineScreen?.querySelector(".machine-shell");
+  const machineLevelReadout = stage.querySelector("#machine-level-label");
+  const machineModeReadout = stage.querySelector("#machine-mode-label");
+  const machineTitleReadout = stage.querySelector("#machine-screen-title");
+  const machineBoardCaption = stage.querySelector("#machine-board-caption-text");
+  const machineSafeRangeReadout = stage.querySelector("#machine-safe-range");
+  const briefingTitle = stage.querySelector("#briefing-title");
+  const briefingVisualLabel = stage.querySelector("#briefing-visual-label");
+  const briefingKicker = stage.querySelector("#briefing-kicker");
+  const briefingEyebrow = stage.querySelector("#briefing-eyebrow");
+  const briefingSubtitle = stage.querySelector("#briefing-subtitle");
+  const briefingDescription = stage.querySelector("#briefing-description");
+  const briefingConditions = stage.querySelector("#briefing-conditions");
+  const briefingLevel = stage.querySelector("#briefing-level");
+  const briefingObjective = stage.querySelector("#briefing-objective");
+  const briefingCondition = stage.querySelector("#briefing-condition");
+  const briefingLaunchButton = stage.querySelector("#briefing-launch");
+  const briefingLaunchLabel = briefingLaunchButton?.querySelector("span");
+  const levelThreeCard = stage.querySelector(".level-card[aria-label^='Sector 03']");
+  const levelThreeStatus = stage.querySelector("#level-three-status");
+  const levelThreeDescription = stage.querySelector("#level-three-description");
+  const levelThreeLock = stage.querySelector("#level-three-lock");
+  const levelThreeOpenButton = stage.querySelector("#level-three-open");
+  const levelsKicker = stage.querySelector("#levels-kicker");
+  const levelsAvailableCount = stage.querySelector("#levels-available-count");
   const leftRotor = machineSvg.querySelector("#wheel-left .machine-rotor");
   const rightRotor = machineSvg.querySelector("#wheel-right .machine-rotor");
   const idlerRotor = machineSvg.querySelector("#coupling-gear .idler-rotor");
@@ -439,9 +463,7 @@
   const settings = { motion: !reducedMotion, particles: true };
   const RPM_LIMITS = { min: 0, max: 480, warning: 360, stall: 50 };
   const LEVEL_ONE_SURVIVAL_SECONDS = 30;
-  const LEVEL_ONE_RANGE_GRACE_SECONDS = 1.25;
-  const LEVEL_ONE_STALL_FAIL_SECONDS = 5;
-  const LEVEL_ONE_REDLINE_FAIL_SECONDS = 0.75;
+  const LEVEL_TWO_SURVIVAL_SECONDS = 45;
   const TUTORIAL_STEPS = [
     { name: "UNDERSTAND THE MACHINE" },
     { name: "LEARN ACCELERATION" },
@@ -458,6 +480,66 @@
   const WHEEL_LIMITS = {
     left: { safeMin: 120, safeMax: 300, redline: 420 },
     right: { safeMin: 120, safeMax: 300, redline: 420 },
+  };
+  const LEVEL_CONFIGS = {
+    1: {
+      id: 1,
+      title: "THE FIRST ROTATION",
+      modeLabel: "TRAINING MODE",
+      survivalSeconds: LEVEL_ONE_SURVIVAL_SECONDS,
+      wheelLimits: WHEEL_LIMITS,
+      rangeGraceSeconds: 1.25,
+      stallFailSeconds: 5,
+      redlineFailSeconds: 0.75,
+      scoreBase: 5000,
+      actionPenalty: 75,
+      breakPenalty: 650,
+      threeStarActions: 24,
+      twoStarActions: 36,
+      twoStarBreaks: 2,
+      wind: {
+        fixed: true,
+        resistanceMultiplier: 1,
+        resistanceSensitivity: 0,
+      },
+    },
+    2: {
+      id: 2,
+      title: "GEAR PRESSURE",
+      modeLabel: "WIND TEST",
+      survivalSeconds: LEVEL_TWO_SURVIVAL_SECONDS,
+      wheelLimits: {
+        left: { safeMin: 180, safeMax: 310, redline: 420 },
+        right: { safeMin: 200, safeMax: 330, redline: 420 },
+      },
+      rangeGraceSeconds: 1.5,
+      stallFailSeconds: 6,
+      redlineFailSeconds: 1.5,
+      scoreBase: 7500,
+      actionPenalty: 100,
+      breakPenalty: 800,
+      threeStarActions: 32,
+      twoStarActions: 48,
+      twoStarBreaks: 2,
+      wind: {
+        fixed: false,
+        durations: {
+          normal: 10,
+          "gust-warning": 2,
+          gust: 6,
+          "lull-warning": 2,
+          lull: 6,
+          recovering: 4,
+        },
+        minimumNormalDuration: 7,
+        initialGustIntensity: 0.68,
+        gustIncreasePerCycle: 0.07,
+        initialLullIntensity: 0.16,
+        lullDecreasePerCycle: 0.025,
+        resistanceMultiplier: 1.3,
+        resistanceSensitivity: 0.45,
+      },
+    },
   };
   const WIND_NORMAL_INTENSITY = 1 / 3;
   const WIND_MAX_INPUT_RPM_PER_SECOND = 108;
@@ -519,7 +601,8 @@
     isShifting: false,
     feedback: "FIELD STABLE",
   };
-  const levelOne = {
+  const levelRun = {
+    id: 0,
     mode: "inactive",
     tutorialStep: 1,
     safeSeconds: 0,
@@ -532,6 +615,7 @@
     score: 0,
     stars: 0,
     failureReason: "",
+    windCycles: 0,
   };
   const rotorAngle = { left: 0, right: 0, idler: 0 };
   let actionLocked = false;
@@ -575,13 +659,41 @@
         !(statusLabel instanceof HTMLElement)) {
       throw new Error(`Kinetic Tachometer is missing the Flywheel ${letter.toUpperCase()} gauge components.`);
     }
-    return { root, dial, needle, track, idleZone, safeZone, warningZone, criticalZone, minorTicks, majorTicks, labels, rpmReadout, status, statusLabel };
+    const limitReadout = root.querySelector(".gauge-limit b");
+    if (!(limitReadout instanceof HTMLElement)) {
+      throw new Error(`Kinetic Tachometer is missing the Flywheel ${letter.toUpperCase()} safe RPM limit.`);
+    }
+    return { root, dial, needle, track, idleZone, safeZone, warningZone, criticalZone, minorTicks, majorTicks, labels, rpmReadout, status, statusLabel, limitReadout };
   }
 
   const gauges = { left: getGauge("a"), right: getGauge("b") };
 
   if (!(machineScreen instanceof HTMLElement) ||
       !(machineShell instanceof HTMLElement) ||
+      !(machineLevelReadout instanceof HTMLElement) ||
+      !(machineModeReadout instanceof HTMLElement) ||
+      !(machineTitleReadout instanceof HTMLElement) ||
+      !(machineBoardCaption instanceof HTMLElement) ||
+      !(machineSafeRangeReadout instanceof HTMLElement) ||
+      !(briefingTitle instanceof HTMLElement) ||
+      !(briefingVisualLabel instanceof HTMLElement) ||
+      !(briefingKicker instanceof HTMLElement) ||
+      !(briefingEyebrow instanceof HTMLElement) ||
+      !(briefingSubtitle instanceof HTMLElement) ||
+      !(briefingDescription instanceof HTMLElement) ||
+      !(briefingConditions instanceof HTMLElement) ||
+      !(briefingLevel instanceof HTMLElement) ||
+      !(briefingObjective instanceof HTMLElement) ||
+      !(briefingCondition instanceof HTMLElement) ||
+      !(briefingLaunchButton instanceof HTMLButtonElement) ||
+      !(briefingLaunchLabel instanceof HTMLElement) ||
+      !(levelThreeCard instanceof HTMLElement) ||
+      !(levelThreeStatus instanceof HTMLElement) ||
+      !(levelThreeDescription instanceof HTMLElement) ||
+      !(levelThreeLock instanceof HTMLElement) ||
+      !(levelThreeOpenButton instanceof HTMLButtonElement) ||
+      !(levelsKicker instanceof HTMLElement) ||
+      !(levelsAvailableCount instanceof HTMLElement) ||
       !(leftRotor instanceof SVGGElement) ||
       !(rightRotor instanceof SVGGElement) ||
       !(idlerRotor instanceof SVGGElement) ||
@@ -639,6 +751,18 @@
     throw new Error("Kinetic Tachometer is missing one or more crank controls or speed readouts.");
   }
 
+  function getActiveLevelConfig() {
+    return LEVEL_CONFIGS[levelRun.id] || LEVEL_CONFIGS[1];
+  }
+
+  function getWheelLimits() {
+    return getActiveLevelConfig().wheelLimits;
+  }
+
+  function formatSafeBand(wheelLimits) {
+    return `${wheelLimits.safeMin}—${wheelLimits.safeMax} RPM`;
+  }
+
   function formatRpm(value) {
     return String(Math.round(value)).padStart(3, "0");
   }
@@ -655,25 +779,30 @@
   }
 
   function areFlywheelsSafe() {
-    return flywheelSpeed.leftRPM >= WHEEL_LIMITS.left.safeMin &&
-      flywheelSpeed.leftRPM <= WHEEL_LIMITS.left.safeMax &&
-      flywheelSpeed.rightRPM >= WHEEL_LIMITS.right.safeMin &&
-      flywheelSpeed.rightRPM <= WHEEL_LIMITS.right.safeMax;
+    const wheelLimits = getWheelLimits();
+    return flywheelSpeed.leftRPM >= wheelLimits.left.safeMin &&
+      flywheelSpeed.leftRPM <= wheelLimits.left.safeMax &&
+      flywheelSpeed.rightRPM >= wheelLimits.right.safeMin &&
+      flywheelSpeed.rightRPM <= wheelLimits.right.safeMax;
   }
 
   function renderLevelHUD() {
-    const inTutorial = levelOne.mode === "tutorial";
-    const awaitingSafeRange = levelOne.mode === "await-safe";
-    const surviving = levelOne.mode === "survival";
-    const showSurvival = awaitingSafeRange || surviving;
+    const config = getActiveLevelConfig();
+    const wheelLimits = config.wheelLimits;
+    const inTutorial = levelRun.id === 1 && levelRun.mode === "tutorial";
+    const awaitingSafeRange = levelRun.mode === "await-safe";
+    const surviving = levelRun.mode === "survival";
+    const levelEnded = levelRun.mode === "complete" || levelRun.mode === "failed";
+    const showSurvival = awaitingSafeRange || surviving || levelEnded;
     tutorialHud.hidden = !inTutorial;
     survivalHud.hidden = !showSurvival;
+    survivalTrack.setAttribute("aria-valuemax", String(config.survivalSeconds));
 
     if (inTutorial) {
-      const step = TUTORIAL_STEPS[levelOne.tutorialStep - 1];
+      const step = TUTORIAL_STEPS[levelRun.tutorialStep - 1];
       const pressureRequired =
-        flywheelSpeed.leftRPM > WHEEL_LIMITS.left.safeMax ||
-        flywheelSpeed.rightRPM > WHEEL_LIMITS.right.safeMax;
+        flywheelSpeed.leftRPM > wheelLimits.left.safeMax ||
+        flywheelSpeed.rightRPM > wheelLimits.right.safeMax;
       const hints = [
         "A AND B ARE SHAFT-COUPLED 1:1 · SAFE ZONE 120–300 RPM.",
         "PRESS A · WATCH BOTH RPM NEEDLES RISE INTO THE GREEN BAND.",
@@ -682,54 +811,55 @@
           ? "PRESS D · RELEASE EXCESS RPM WITHOUT STOPPING THE WHEELS."
           : "ACCELERATE ABOVE 300 RPM, THEN USE RELEASE PRESSURE (D).",
       ];
-      const expectedControl = levelOne.tutorialStep === 2
-        ? "accelerate"
-        : levelOne.tutorialStep === 3
-          ? "stabilize"
-          : levelOne.tutorialStep === 4 && pressureRequired
-            ? "release"
-            : levelOne.tutorialStep === 4
-              ? "accelerate"
-              : "";
-      machineScreen.dataset.tutorialStep = String(levelOne.tutorialStep);
+      let expectedControl = "";
+      if (levelRun.tutorialStep === 2) expectedControl = "accelerate";
+      else if (levelRun.tutorialStep === 3) expectedControl = "stabilize";
+      else if (levelRun.tutorialStep === 4) {
+        expectedControl = pressureRequired ? "release" : "accelerate";
+      }
+      machineScreen.dataset.tutorialStep = String(levelRun.tutorialStep);
       if (expectedControl) machineScreen.dataset.guideControl = expectedControl;
       else delete machineScreen.dataset.guideControl;
-      tutorialNextButton.hidden = levelOne.tutorialStep !== 1;
-      updateText(tutorialStepIndex, `STEP ${levelOne.tutorialStep} / ${TUTORIAL_STEPS.length}`);
+      tutorialNextButton.hidden = levelRun.tutorialStep !== 1;
+      updateText(tutorialStepIndex, `STEP ${levelRun.tutorialStep} / ${TUTORIAL_STEPS.length}`);
       updateText(tutorialStepName, step.name);
       updateText(controlEyebrow, "LEVEL 01 · TUTORIAL");
-      updateText(selectedActionReadout, `STEP ${levelOne.tutorialStep} / ${TUTORIAL_STEPS.length}`);
-      updateText(feedbackText, hints[levelOne.tutorialStep - 1]);
+      updateText(selectedActionReadout, `STEP ${levelRun.tutorialStep} / ${TUTORIAL_STEPS.length}`);
+      updateText(feedbackText, hints[levelRun.tutorialStep - 1]);
       feedbackReadout.dataset.tone = "blue";
     } else {
       delete machineScreen.dataset.tutorialStep;
       delete machineScreen.dataset.guideControl;
       tutorialNextButton.hidden = true;
       if (showSurvival) {
-        const progress = Math.min(1, levelOne.safeSeconds / LEVEL_ONE_SURVIVAL_SECONDS);
+        const progress = Math.min(1, levelRun.safeSeconds / config.survivalSeconds);
         const waiting = awaitingSafeRange;
-        const outOfRange = surviving && !areFlywheelsSafe();
-        const message = waiting
-          ? "USE STABILIZE (S) TO ENTER BOTH SAFE BANDS; THE 30-SECOND HOLD STARTS AUTOMATICALLY."
-          : outOfRange
-            ? "SAFE BAND LOST · RECOVER BOTH RPMs; THE HOLD RESETS AFTER A BRIEF GRACE."
-            : "HOLD BOTH FLYWHEELS IN THE GREEN BANDS FOR 30 SECONDS.";
-        const state = waiting
-          ? "WAITING FOR SAFE RPM"
-          : outOfRange
-            ? "RECOVER SAFE BANDS"
-            : "IN SAFE BANDS";
-        const elapsed = Math.min(levelOne.safeSeconds, LEVEL_ONE_SURVIVAL_SECONDS);
-        survivalLabel.dataset.state = waiting ? "waiting" : outOfRange ? "warning" : "safe";
+        const failed = levelRun.mode === "failed";
+        const outOfRange = (surviving || failed) && !areFlywheelsSafe();
+        let message = `HOLD BOTH FLYWHEELS IN THEIR SAFE BANDS FOR ${config.survivalSeconds} SECONDS.`;
+        let state = "IN SAFE BANDS";
+        if (waiting) {
+          message = `USE THE CRANK TO ENTER BOTH SAFE BANDS; THE ${config.survivalSeconds}-SECOND HOLD STARTS AUTOMATICALLY.`;
+          state = "WAITING FOR SAFE RPM";
+        } else if (failed) {
+          message = `RUN ENDED · ${levelRun.failureReason}`;
+          state = "RUN ENDED";
+        } else if (outOfRange) {
+          message = "SAFE BAND LOST · RECOVER BOTH RPMs; THE HOLD RESETS AFTER A BRIEF GRACE.";
+          state = "RECOVER SAFE BANDS";
+        }
+        const elapsed = Math.min(levelRun.safeSeconds, config.survivalSeconds);
+        survivalLabel.dataset.state = waiting ? "waiting" : failed || outOfRange ? "warning" : "safe";
         survivalTrack.setAttribute("aria-valuenow", String(Math.floor(elapsed)));
         survivalTrack.setAttribute(
           "aria-valuetext",
-          `${Math.floor(elapsed)} of ${LEVEL_ONE_SURVIVAL_SECONDS} seconds in both safe RPM bands`,
+          `${Math.floor(elapsed)} of ${config.survivalSeconds} seconds in both safe RPM bands`,
         );
         survivalFill.style.transform = `scaleX(${progress})`;
-        updateText(survivalTimeReadout, `${formatClock(elapsed)} / ${formatClock(LEVEL_ONE_SURVIVAL_SECONDS)}`);
+        updateText(survivalTimeReadout, `${formatClock(elapsed)} / ${formatClock(config.survivalSeconds)}`);
         updateText(survivalStateReadout, state);
-        updateText(controlEyebrow, waiting ? "TUTORIAL COMPLETE" : "LEVEL 01 · OBJECTIVE");
+        updateText(survivalLabel, levelRun.id === 2 ? "GEAR HOLD" : "SAFE HOLD");
+        updateText(controlEyebrow, waiting && levelRun.id === 1 ? "TUTORIAL COMPLETE" : `LEVEL 0${config.id} · OBJECTIVE`);
         updateText(selectedActionReadout, waiting ? "SAFE ENTRY" : "SURVIVAL RUN");
         updateText(feedbackText, message);
         feedbackReadout.dataset.tone = outOfRange ? "orange" : "blue";
@@ -740,140 +870,160 @@
       survivalTrack.setAttribute("aria-valuenow", "0");
       survivalTrack.setAttribute(
         "aria-valuetext",
-        `Waiting for both flywheels to reach their safe bands; survival lasts ${LEVEL_ONE_SURVIVAL_SECONDS} seconds`,
+        `Waiting for both flywheels to reach their safe bands; survival lasts ${config.survivalSeconds} seconds`,
       );
       survivalFill.style.transform = "scaleX(0)";
-      updateText(survivalTimeReadout, `00:00 / ${formatClock(LEVEL_ONE_SURVIVAL_SECONDS)}`);
+      updateText(survivalTimeReadout, `00:00 / ${formatClock(config.survivalSeconds)}`);
     }
   }
 
   function advanceTutorialAfterAction(action) {
-    if (levelOne.mode !== "tutorial") return;
-    if (levelOne.tutorialStep === 2 && action === "accelerate") {
-      levelOne.tutorialStep = 3;
-    } else if (levelOne.tutorialStep === 3 && action === "stabilize") {
-      levelOne.tutorialStep = 4;
-    } else if (levelOne.tutorialStep === 4 && action === "release") {
-      levelOne.mode = "await-safe";
-      levelOne.outOfRangeSeconds = 0;
-      levelOne.rangeBreakRecorded = false;
+    if (levelRun.id !== 1 || levelRun.mode !== "tutorial") return;
+    if (levelRun.tutorialStep === 2 && action === "accelerate") {
+      levelRun.tutorialStep = 3;
+    } else if (levelRun.tutorialStep === 3 && action === "stabilize") {
+      levelRun.tutorialStep = 4;
+    } else if (levelRun.tutorialStep === 4 && action === "release") {
+      levelRun.mode = "await-safe";
+      levelRun.outOfRangeSeconds = 0;
+      levelRun.rangeBreakRecorded = false;
     }
     renderLevelHUD();
   }
 
   function continueTutorial() {
-    if (levelOne.mode !== "tutorial" || levelOne.tutorialStep !== 1) return;
-    levelOne.tutorialStep = 2;
+    if (levelRun.id !== 1 || levelRun.mode !== "tutorial" || levelRun.tutorialStep !== 1) return;
+    levelRun.tutorialStep = 2;
     renderLevelHUD();
     controlButtons[0].focus({ preventScroll: true });
   }
 
   function displayLevelResult(completed) {
+    const config = getActiveLevelConfig();
     levelResult.hidden = false;
     machineShell.inert = true;
     levelResultCard.dataset.result = completed ? "completed" : "failed";
-    updateText(levelResultKicker, "LEVEL 01 · THE FIRST ROTATION");
+    updateText(levelResultKicker, `LEVEL 0${config.id} · ${config.title}`);
     updateText(levelResultTitle, completed ? "LEVEL COMPLETED" : "TRAINING FAILED");
     updateText(
       levelResultMessage,
       completed
-        ? "Both flywheels held their safe operating range for 30 seconds."
-        : levelOne.failureReason,
+        ? `Both flywheels held their individual safe bands for ${config.survivalSeconds} seconds.`
+        : levelRun.failureReason,
     );
     resultStars.hidden = !completed;
     if (completed) {
-      const stars = levelOne.rangeBreaks === 0 && levelOne.acceptedActions <= 24
+      const stars = levelRun.rangeBreaks === 0 && levelRun.acceptedActions <= config.threeStarActions
         ? 3
-        : levelOne.rangeBreaks <= 2 && levelOne.acceptedActions <= 36
+        : levelRun.rangeBreaks <= config.twoStarBreaks && levelRun.acceptedActions <= config.twoStarActions
           ? 2
           : 1;
-      levelOne.stars = stars;
-      levelOne.score = Math.max(
+      levelRun.stars = stars;
+      levelRun.score = Math.max(
         500,
-        Math.round(5000 - levelOne.acceptedActions * 75 - levelOne.rangeBreaks * 650),
+        Math.round(config.scoreBase - levelRun.acceptedActions * config.actionPenalty - levelRun.rangeBreaks * config.breakPenalty),
       );
       resultStars.dataset.stars = String(stars);
       resultStars.setAttribute("aria-label", `${stars} out of 3 stars`);
-      updateText(levelResultScore, levelOne.score.toLocaleString("en-US"));
-      updateText(resultRetryButton, "REPLAY LEVEL");
+      updateText(levelResultScore, levelRun.score.toLocaleString("en-US"));
     } else {
       updateText(levelResultScore, "—");
-      updateText(resultRetryButton, "TRY AGAIN");
     }
+    const retryLabel = config.id === 1
+      ? completed ? "REPLAY LEVEL" : "TRY AGAIN"
+      : "RETRY LEVEL";
+    updateText(resultRetryButton, retryLabel);
     resultNextButton.hidden = !completed;
     levelResultTitle.focus({ preventScroll: true });
   }
 
-  function completeLevelOne() {
-    if (levelOne.mode !== "survival") return;
-    levelOne.mode = "complete";
-    levelOne.safeSeconds = LEVEL_ONE_SURVIVAL_SECONDS;
+  function unlockLevelThree() {
+    levelThreeCard.classList.remove("level-card--locked");
+    levelThreeCard.classList.add("level-card--available");
+    levelThreeCard.setAttribute("aria-label", "Sector 03, unlocked");
+    updateText(levelThreeStatus, "UNLOCKED");
+    updateText(levelThreeDescription, "This sector is unlocked. Its operation sequence will arrive in a later stage.");
+    levelThreeLock.hidden = true;
+    levelThreeOpenButton.hidden = false;
+    updateText(levelThreeOpenButton, "VIEW UNLOCK STATUS");
+    updateText(levelsAvailableCount, "03 AVAILABLE");
+  }
+
+  function completeActiveLevel() {
+    if (levelRun.mode !== "survival") return;
+    const config = getActiveLevelConfig();
+    levelRun.mode = "complete";
+    levelRun.safeSeconds = config.survivalSeconds;
+    if (levelRun.id === 2) unlockLevelThree();
     displayLevelResult(true);
   }
 
-  function failLevelOne(reason) {
-    if (levelOne.mode === "complete" || levelOne.mode === "failed") return;
-    levelOne.mode = "failed";
-    levelOne.failureReason = reason;
+  function failActiveLevel(reason) {
+    if (levelRun.mode === "complete" || levelRun.mode === "failed") return;
+    levelRun.mode = "failed";
+    levelRun.failureReason = reason;
     displayLevelResult(false);
   }
 
   function advanceLevelObjective(deltaSeconds) {
-    if (levelOne.mode === "await-safe") {
+    const config = getActiveLevelConfig();
+    if (levelRun.mode === "await-safe") {
       if (areFlywheelsSafe()) {
-        levelOne.mode = "survival";
-        levelOne.safeSeconds = 0;
-        levelOne.outOfRangeSeconds = 0;
-        levelOne.rangeBreakRecorded = false;
+        levelRun.mode = "survival";
+        levelRun.safeSeconds = 0;
+        levelRun.outOfRangeSeconds = 0;
+        levelRun.rangeBreakRecorded = false;
       }
       return;
     }
-    if (levelOne.mode !== "survival") return;
+    if (levelRun.mode !== "survival") return;
 
     const peakRpm = Math.max(flywheelSpeed.leftRPM, flywheelSpeed.rightRPM);
-    if (peakRpm >= WHEEL_LIMITS.left.redline) {
-      levelOne.redlineSeconds += deltaSeconds;
-      if (levelOne.redlineSeconds >= LEVEL_ONE_REDLINE_FAIL_SECONDS) {
-        failLevelOne("REDLINE OVERLOAD · A flywheel exceeded 420 RPM.");
+    if (peakRpm >= Math.max(config.wheelLimits.left.redline, config.wheelLimits.right.redline)) {
+      levelRun.redlineSeconds += deltaSeconds;
+      if (levelRun.redlineSeconds >= config.redlineFailSeconds) {
+        failActiveLevel("REDLINE OVERLOAD · A flywheel exceeded its 420 RPM redline.");
         return;
       }
     } else {
-      levelOne.redlineSeconds = 0;
+      levelRun.redlineSeconds = 0;
     }
 
     if (Math.min(flywheelSpeed.leftRPM, flywheelSpeed.rightRPM) <= RPM_LIMITS.stall) {
-      levelOne.stallSeconds += deltaSeconds;
-      if (levelOne.stallSeconds >= LEVEL_ONE_STALL_FAIL_SECONDS) {
-        failLevelOne("MACHINE STALLED · Keep both flywheels moving.");
+      levelRun.stallSeconds += deltaSeconds;
+      if (levelRun.stallSeconds >= config.stallFailSeconds) {
+        failActiveLevel("MACHINE STALLED · Keep both flywheels moving.");
         return;
       }
     } else {
-      levelOne.stallSeconds = 0;
+      levelRun.stallSeconds = 0;
     }
 
     if (areFlywheelsSafe()) {
-      levelOne.outOfRangeSeconds = 0;
-      levelOne.rangeBreakRecorded = false;
-      levelOne.safeSeconds = Math.min(
-        LEVEL_ONE_SURVIVAL_SECONDS,
-        levelOne.safeSeconds + deltaSeconds,
+      levelRun.outOfRangeSeconds = 0;
+      levelRun.rangeBreakRecorded = false;
+      levelRun.safeSeconds = Math.min(
+        config.survivalSeconds,
+        levelRun.safeSeconds + deltaSeconds,
       );
     } else {
-      levelOne.outOfRangeSeconds += deltaSeconds;
+      levelRun.outOfRangeSeconds += deltaSeconds;
       if (
-        levelOne.outOfRangeSeconds >= LEVEL_ONE_RANGE_GRACE_SECONDS &&
-        !levelOne.rangeBreakRecorded
+        levelRun.outOfRangeSeconds >= config.rangeGraceSeconds &&
+        !levelRun.rangeBreakRecorded
       ) {
-        levelOne.safeSeconds = 0;
-        levelOne.rangeBreaks += 1;
-        levelOne.rangeBreakRecorded = true;
+        levelRun.safeSeconds = 0;
+        levelRun.rangeBreaks += 1;
+        levelRun.rangeBreakRecorded = true;
       }
     }
 
-    if (levelOne.safeSeconds >= LEVEL_ONE_SURVIVAL_SECONDS) completeLevelOne();
+    if (levelRun.safeSeconds >= config.survivalSeconds) completeActiveLevel();
   }
 
-  function beginLevelOne() {
+  function beginLevel(levelId) {
+    const config = LEVEL_CONFIGS[levelId];
+    if (!config) throw new Error(`Unknown Kinetic Tachometer level: ${levelId}`);
     for (const timer of [cooldownTimer, effectTimer, pressTimer, gravityEffectTimer, gravityFeedbackTimer]) {
       if (timer) window.clearTimeout(timer);
     }
@@ -887,8 +1037,9 @@
     levelResult.hidden = true;
     levelsNotice.hidden = true;
 
-    Object.assign(levelOne, {
-      mode: "tutorial",
+    Object.assign(levelRun, {
+      id: levelId,
+      mode: levelId === 1 ? "tutorial" : "await-safe",
       tutorialStep: 1,
       safeSeconds: 0,
       outOfRangeSeconds: 0,
@@ -900,6 +1051,7 @@
       score: 0,
       stars: 0,
       failureReason: "",
+      windCycles: 0,
     });
     flywheelSpeed.leftRPM = 0;
     flywheelSpeed.rightRPM = 0;
@@ -949,8 +1101,30 @@
     if (phase === "recovering") wind.recoveryStartIntensity = wind.intensity;
   }
 
+  function getWindPhaseDuration(phase) {
+    const windConfig = getActiveLevelConfig().wind;
+    const duration = windConfig.durations?.[phase] ?? WIND_PHASE_DURATIONS[phase];
+    if (phase !== "normal" || !windConfig.durations) return duration;
+    return Math.max(windConfig.minimumNormalDuration, duration - Math.min(levelRun.windCycles, 5));
+  }
+
+  function getGustTargetIntensity() {
+    const windConfig = getActiveLevelConfig().wind;
+    return windConfig.initialGustIntensity === undefined
+      ? 1
+      : Math.min(0.96, windConfig.initialGustIntensity + levelRun.windCycles * windConfig.gustIncreasePerCycle);
+  }
+
+  function getLullTargetIntensity() {
+    const windConfig = getActiveLevelConfig().wind;
+    return windConfig.initialLullIntensity === undefined
+      ? 0
+      : Math.max(0.06, windConfig.initialLullIntensity - levelRun.windCycles * windConfig.lullDecreasePerCycle);
+  }
+
   function advanceWindState(deltaSeconds) {
-    if (levelOne.mode !== "inactive") {
+    const windConfig = getActiveLevelConfig().wind;
+    if (levelRun.mode !== "inactive" && windConfig.fixed) {
       wind.phase = "normal";
       wind.phaseElapsedSeconds += deltaSeconds;
       wind.intensity = WIND_NORMAL_INTENSITY;
@@ -960,7 +1134,7 @@
     }
 
     wind.phaseElapsedSeconds += deltaSeconds;
-    const phaseDuration = WIND_PHASE_DURATIONS[wind.phase];
+    const phaseDuration = getWindPhaseDuration(wind.phase);
 
     if (wind.phase === "normal") {
       wind.intensity = Math.min(
@@ -972,7 +1146,7 @@
       if (wind.phaseElapsedSeconds >= phaseDuration) enterWindPhase("gust");
     } else if (wind.phase === "gust") {
       wind.intensity = Math.min(
-        1,
+        getGustTargetIntensity(),
         wind.intensity + WIND_INTENSITY_RAMP_PER_SECOND * deltaSeconds,
       );
       if (wind.phaseElapsedSeconds >= phaseDuration) enterWindPhase("lull-warning");
@@ -980,7 +1154,7 @@
       if (wind.phaseElapsedSeconds >= phaseDuration) enterWindPhase("lull");
     } else if (wind.phase === "lull") {
       wind.intensity = Math.max(
-        0,
+        getLullTargetIntensity(),
         wind.intensity - WIND_INTENSITY_RAMP_PER_SECOND * deltaSeconds,
       );
       if (wind.phaseElapsedSeconds >= phaseDuration) enterWindPhase("recovering");
@@ -994,6 +1168,7 @@
         (WIND_NORMAL_INTENSITY - wind.recoveryStartIntensity) * progress;
       if (progress >= 1) {
         wind.intensity = WIND_NORMAL_INTENSITY;
+        if (levelRun.id === 2) levelRun.windCycles += 1;
         enterWindPhase("normal");
       }
     }
@@ -1013,9 +1188,10 @@
   function renderWindState() {
     const display = getWindDisplayState();
     const intensityPercent = Math.round(wind.intensity * 100);
+    const phaseDuration = getWindPhaseDuration(wind.phase);
     const phaseRemaining = Math.max(
       0,
-      Math.ceil(WIND_PHASE_DURATIONS[wind.phase] - wind.phaseElapsedSeconds),
+      Math.ceil(phaseDuration - wind.phaseElapsedSeconds),
     );
     let warning = "";
     if (wind.phase === "gust-warning") warning = `STRONG GUST IN ${phaseRemaining}s`;
@@ -1028,7 +1204,7 @@
     machineBoard.dataset.wind = display.state;
     machineSvg.dataset.wind = display.state;
     updateText(windConditionReadout, display.label);
-    updateText(windPhaseTimeReadout, levelOne.mode === "inactive" ? `${phaseRemaining}s` : "FIXED");
+    updateText(windPhaseTimeReadout, getActiveLevelConfig().wind.fixed ? "FIXED" : `${phaseRemaining}s`);
     updateText(windIntensityReadout, `${intensityPercent}%`);
     windMeter.setAttribute("aria-valuenow", String(intensityPercent));
     windMeter.setAttribute("aria-valuetext", `${intensityPercent}% wind input, ${display.label.toLowerCase()}`);
@@ -1071,7 +1247,7 @@
   }
 
   function recordGravityAction() {
-    if (levelOne.mode !== "inactive") return;
+    if (levelRun.mode !== "inactive") return;
 
     gravity.actionCount += 1;
     if (gravity.actionCount < GRAVITY_ACTIONS_PER_SHIFT) {
@@ -1160,6 +1336,20 @@
   initializeGauge(gauges.right, WHEEL_LIMITS.right);
 
   function renderGauge(gauge, rpm, wheelLimits, hasBeenDriven) {
+    const limitKey = `${wheelLimits.safeMin}-${wheelLimits.safeMax}-${wheelLimits.redline}`;
+    if (gauge.root.dataset.limits !== limitKey) {
+      gauge.idleZone.setAttribute("d", gaugeArc(RPM_LIMITS.min, wheelLimits.safeMin, 77));
+      gauge.safeZone.setAttribute("d", gaugeArc(wheelLimits.safeMin, wheelLimits.safeMax, 77));
+      gauge.warningZone.setAttribute("d", gaugeArc(wheelLimits.safeMax, wheelLimits.redline, 77));
+      gauge.criticalZone.setAttribute("d", gaugeArc(wheelLimits.redline, RPM_LIMITS.max, 77));
+      updateText(gauge.limitReadout, formatSafeBand(wheelLimits));
+      gauge.dial.setAttribute(
+        "aria-label",
+        `Flywheel ${gauge === gauges.left ? "A" : "B"} RPM gauge, safe band ${wheelLimits.safeMin} to ${wheelLimits.safeMax} RPM, redline ${wheelLimits.redline} RPM`,
+      );
+      gauge.root.dataset.limits = limitKey;
+    }
+
     const boundedRPM = Math.max(RPM_LIMITS.min, Math.min(RPM_LIMITS.max, rpm));
     gauge.needle.setAttribute("transform", `rotate(${gaugeAngle(boundedRPM).toFixed(2)} 100 100)`);
     updateText(gauge.rpmReadout, formatRpm(boundedRPM));
@@ -1193,13 +1383,30 @@
   }
 
   function renderMachineState() {
+    const config = getActiveLevelConfig();
+    const wheelLimits = config.wheelLimits;
     const averageRpm = (flywheelSpeed.leftRPM + flywheelSpeed.rightRPM) / 2;
     const currentText = formatRpm(averageRpm);
+    machineBoard.dataset.level = String(config.id);
+    updateText(machineLevelReadout, `LEVEL 0${config.id}`);
+    updateText(machineModeReadout, config.modeLabel);
+    updateText(machineTitleReadout, config.title);
+    updateText(
+      machineBoardCaption,
+      config.id === 1 ? "INDUCTION BAY // TRAINING RIG" : "FACTORY BAY // GEAR PRESSURE",
+    );
+    updateText(
+      machineSafeRangeReadout,
+      wheelLimits.left.safeMin === wheelLimits.right.safeMin &&
+        wheelLimits.left.safeMax === wheelLimits.right.safeMax
+        ? formatSafeBand(wheelLimits.left)
+        : `A ${wheelLimits.left.safeMin}—${wheelLimits.left.safeMax} · B ${wheelLimits.right.safeMin}—${wheelLimits.right.safeMax}`,
+    );
     updateText(rpmReadout, currentText);
     updateText(couplingRatioReadout, `${1 / COUPLING_RATIO}:1`);
     renderWindState();
-    renderGauge(gauges.left, flywheelSpeed.leftRPM, WHEEL_LIMITS.left, physics.hasBeenDriven);
-    renderGauge(gauges.right, flywheelSpeed.rightRPM, WHEEL_LIMITS.right, physics.hasBeenDriven);
+    renderGauge(gauges.left, flywheelSpeed.leftRPM, wheelLimits.left, physics.hasBeenDriven);
+    renderGauge(gauges.right, flywheelSpeed.rightRPM, wheelLimits.right, physics.hasBeenDriven);
 
     const progress = averageRpm / RPM_LIMITS.max;
     rpmFill.style.transform = `scaleX(${progress})`;
@@ -1209,17 +1416,17 @@
     const peakRpm = Math.max(flywheelSpeed.leftRPM, flywheelSpeed.rightRPM);
     const lowestRpm = Math.min(flywheelSpeed.leftRPM, flywheelSpeed.rightRPM);
     const isInSafeRange =
-      flywheelSpeed.leftRPM >= WHEEL_LIMITS.left.safeMin &&
-      flywheelSpeed.leftRPM <= WHEEL_LIMITS.left.safeMax &&
-      flywheelSpeed.rightRPM >= WHEEL_LIMITS.right.safeMin &&
-      flywheelSpeed.rightRPM <= WHEEL_LIMITS.right.safeMax;
+      flywheelSpeed.leftRPM >= wheelLimits.left.safeMin &&
+      flywheelSpeed.leftRPM <= wheelLimits.left.safeMax &&
+      flywheelSpeed.rightRPM >= wheelLimits.right.safeMin &&
+      flywheelSpeed.rightRPM <= wheelLimits.right.safeMax;
     const gearSlip = Math.abs(flywheelSpeed.rightRPM - flywheelSpeed.leftRPM * COUPLING_RATIO);
     const overloadedWheels = [];
-    if (flywheelSpeed.leftRPM >= WHEEL_LIMITS.left.redline) {
-      overloadedWheels.push(`FLYWHEEL A ${WHEEL_LIMITS.left.redline}`);
+    if (flywheelSpeed.leftRPM >= wheelLimits.left.redline) {
+      overloadedWheels.push(`FLYWHEEL A ${wheelLimits.left.redline}`);
     }
-    if (flywheelSpeed.rightRPM >= WHEEL_LIMITS.right.redline) {
-      overloadedWheels.push(`FLYWHEEL B ${WHEEL_LIMITS.right.redline}`);
+    if (flywheelSpeed.rightRPM >= wheelLimits.right.redline) {
+      overloadedWheels.push(`FLYWHEEL B ${wheelLimits.right.redline}`);
     }
     let stateLabel = "STANDBY";
     if (overloadedWheels.length > 0) stateLabel = "OVERLOAD";
@@ -1230,8 +1437,8 @@
     else if (physics.hasBeenDriven && lowestRpm <= RPM_LIMITS.stall) {
       stateLabel = peakRpm <= 1 ? "STALLED" : "STALL RISK";
     } else if (
-      flywheelSpeed.leftRPM > WHEEL_LIMITS.left.safeMax ||
-      flywheelSpeed.rightRPM > WHEEL_LIMITS.right.safeMax
+      flywheelSpeed.leftRPM > wheelLimits.left.safeMax ||
+      flywheelSpeed.rightRPM > wheelLimits.right.safeMax
     ) {
       stateLabel = "HIGH PRESSURE";
     } else if (isInSafeRange && gearSlip <= 8) stateLabel = "STABLE";
@@ -1272,11 +1479,14 @@
   }
 
   function bearingDrag(rpm) {
+    const windConfig = getActiveLevelConfig().wind;
+    const resistanceScale = windConfig.resistanceMultiplier +
+      Math.abs(wind.intensity - WIND_NORMAL_INTENSITY) * windConfig.resistanceSensitivity;
     return rpm <= RPM_LIMITS.min
       ? 0
-      : BEARING_DRAG_BASE_RPM_PER_SECOND +
+      : (BEARING_DRAG_BASE_RPM_PER_SECOND +
         rpm * BEARING_DRAG_FACTOR +
-        GRAVITY_DIRECTIONS[gravity.directionIndex].bearingLoad;
+        GRAVITY_DIRECTIONS[gravity.directionIndex].bearingLoad) * resistanceScale;
   }
 
   function advancePhysicsStep(deltaSeconds) {
@@ -1301,16 +1511,16 @@
     }
 
     if (physics.pressureReleaseSeconds > 0) {
-      if (leftRPM > WHEEL_LIMITS.left.safeMax) {
+      if (leftRPM > getWheelLimits().left.safeMax) {
         leftAcceleration -= Math.min(
           PRESSURE_BRAKE_RPM_PER_SECOND,
-          (leftRPM - WHEEL_LIMITS.left.safeMax) / deltaSeconds,
+          (leftRPM - getWheelLimits().left.safeMax) / deltaSeconds,
         );
       }
-      if (rightRPM > WHEEL_LIMITS.right.safeMax) {
+      if (rightRPM > getWheelLimits().right.safeMax) {
         rightAcceleration -= Math.min(
           PRESSURE_BRAKE_RPM_PER_SECOND,
-          (rightRPM - WHEEL_LIMITS.right.safeMax) / deltaSeconds,
+          (rightRPM - getWheelLimits().right.safeMax) / deltaSeconds,
         );
       }
       physics.pressureReleaseSeconds = Math.max(0, physics.pressureReleaseSeconds - deltaSeconds);
@@ -1379,7 +1589,7 @@
     previousFrameTime = timestamp;
 
     if (deltaSeconds > 0) {
-      if (levelOne.mode !== "complete" && levelOne.mode !== "failed") {
+      if (levelRun.mode !== "complete" && levelRun.mode !== "failed") {
         if (advancePhysics(deltaSeconds)) {
           updateText(feedbackText, "SAFE RANGE REACHED · DRIVE BALANCED");
           feedbackReadout.dataset.tone = "blue";
@@ -1409,8 +1619,8 @@
     if (
       !machineScreen.classList.contains("is-active") ||
       actionLocked ||
-      levelOne.mode === "complete" ||
-      levelOne.mode === "failed"
+      levelRun.mode === "complete" ||
+      levelRun.mode === "failed"
     ) return;
     const button = controlButtons.find((control) => control.dataset.control === action);
     if (!(button instanceof HTMLButtonElement) || button.disabled) return;
@@ -1429,9 +1639,10 @@
       message = "TORQUE APPLIED · DRIVE A → LINKED DRIVE B";
       tone = "blue";
     } else if (action === "stabilize") {
+      const wheelLimits = getWheelLimits();
       const currentRpm = (flywheelSpeed.leftRPM + flywheelSpeed.rightRPM) / 2;
-      const safeTargetMin = Math.max(WHEEL_LIMITS.left.safeMin, WHEEL_LIMITS.right.safeMin) + 40;
-      const safeTargetMax = Math.min(WHEEL_LIMITS.left.safeMax, WHEEL_LIMITS.right.safeMax) - 40;
+      const safeTargetMin = Math.max(wheelLimits.left.safeMin, wheelLimits.right.safeMin) + 40;
+      const safeTargetMax = Math.min(wheelLimits.left.safeMax, wheelLimits.right.safeMax) - 40;
       physics.driveImpulseRPM = 0;
       physics.pressureReleaseSeconds = 0;
       physics.stabilizationTargetRPM = clamp(currentRpm, safeTargetMin, safeTargetMax);
@@ -1452,7 +1663,7 @@
       return;
     }
 
-    levelOne.acceptedActions += 1;
+    levelRun.acceptedActions += 1;
     advanceTutorialAfterAction(action);
     recordGravityAction();
     const label = button.querySelector("strong");
@@ -1492,24 +1703,25 @@
   }
 
   function updateControlAvailability() {
+    const wheelLimits = getWheelLimits();
     const safeAndCoupled =
-      flywheelSpeed.leftRPM >= WHEEL_LIMITS.left.safeMin &&
-      flywheelSpeed.leftRPM <= WHEEL_LIMITS.left.safeMax &&
-      flywheelSpeed.rightRPM >= WHEEL_LIMITS.right.safeMin &&
-      flywheelSpeed.rightRPM <= WHEEL_LIMITS.right.safeMax &&
+      flywheelSpeed.leftRPM >= wheelLimits.left.safeMin &&
+      flywheelSpeed.leftRPM <= wheelLimits.left.safeMax &&
+      flywheelSpeed.rightRPM >= wheelLimits.right.safeMin &&
+      flywheelSpeed.rightRPM <= wheelLimits.right.safeMax &&
       Math.abs(flywheelSpeed.rightRPM - flywheelSpeed.leftRPM * COUPLING_RATIO) <= 6 &&
       physics.driveImpulseRPM <= 0.1 &&
       !physics.stabilizing;
     for (const button of controlButtons) {
       const control = button.dataset.control;
-      const briefingTutorial = levelOne.mode === "tutorial" && levelOne.tutorialStep === 1;
-      const endedLevel = levelOne.mode === "complete" || levelOne.mode === "failed";
+      const briefingTutorial = levelRun.id === 1 && levelRun.mode === "tutorial" && levelRun.tutorialStep === 1;
+      const endedLevel = levelRun.mode === "complete" || levelRun.mode === "failed";
       const atUpperLimit = control === "accelerate" &&
         (flywheelSpeed.leftRPM >= RPM_LIMITS.max - 0.1 || physics.driveImpulseRPM >= MAX_DRIVE_IMPULSE_RPM);
       const alreadyStable = control === "stabilize" && safeAndCoupled;
       const noExcessPressure = control === "release" &&
-        flywheelSpeed.leftRPM <= WHEEL_LIMITS.left.safeMax &&
-        flywheelSpeed.rightRPM <= WHEEL_LIMITS.right.safeMax;
+        flywheelSpeed.leftRPM <= wheelLimits.left.safeMax &&
+        flywheelSpeed.rightRPM <= wheelLimits.right.safeMax;
       button.disabled = actionLocked || briefingTutorial || endedLevel || atUpperLimit || alreadyStable || noExcessPressure;
     }
   }
@@ -1553,6 +1765,35 @@
     showScreen("menu");
   }
 
+  function openLevelBriefing(levelId) {
+    const config = LEVEL_CONFIGS[levelId];
+    if (!config) throw new Error(`Unknown Kinetic Tachometer briefing: ${levelId}`);
+
+    updateText(briefingKicker, levelId === 1
+      ? "LEVEL 01 BRIEFING · TRAINING CHAMBER"
+      : "LEVEL 02 BRIEFING · FACTORY CHAMBER");
+    updateText(briefingTitle, config.title);
+    updateText(briefingVisualLabel, `CORE // 0${levelId}`);
+    updateText(briefingEyebrow, levelId === 1
+      ? "MECHANICAL TRAINING PROTOCOL"
+      : "WIND LOAD PROTOCOL");
+    updateText(briefingSubtitle, levelId === 1
+      ? "Master the first rotation."
+      : "Ride the gear pressure.");
+    updateText(briefingDescription, levelId === 1
+      ? "Learn to drive, balance, and safely brake two linked flywheels in the induction chamber."
+      : "Operate the same coupled flywheel machine as rising gusts and wind lulls push against the gear train.");
+    updateText(briefingConditions, levelId === 1
+      ? "Hold both gauges inside their green safe bands for 30 seconds. Training conditions keep wind normal and gravity down."
+      : "Hold both individual safe bands for 45 seconds. Gusts intensify over time; gravity remains down.");
+    updateText(briefingLevel, `0${levelId} / 04`);
+    updateText(briefingObjective, `SAFE HOLD · ${config.survivalSeconds} SEC`);
+    updateText(briefingCondition, levelId === 1 ? "TRAINING" : "GUSTS & LULLS");
+    updateText(briefingLaunchLabel, `BEGIN LEVEL 0${levelId}`);
+    briefingLaunchButton.dataset.action = `begin-level-${levelId === 1 ? "one" : "two"}`;
+    showScreen("briefing");
+  }
+
   function openLevelSelect(message = "") {
     updateText(levelsNotice, message);
     levelsNotice.hidden = message.length === 0;
@@ -1574,29 +1815,53 @@
       continueTutorial();
       return;
     }
+    if (actionName === "open-level-one-briefing") {
+      openLevelBriefing(1);
+      return;
+    }
+    if (actionName === "open-level-two-briefing") {
+      openLevelBriefing(2);
+      return;
+    }
+    if (actionName === "begin-level-one" || actionName === "begin-level-two") {
+      beginLevel(actionName === "begin-level-one" ? 1 : 2);
+      showScreen("machine");
+      return;
+    }
     if (actionName === "replay-level") {
-      beginLevelOne();
+      beginLevel(levelRun.id);
       showScreen("machine");
       return;
     }
     if (actionName === "next-level") {
-      openLevelSelect("NEXT SECTOR IS STILL SEALED. LEVEL 01 REMAINS AVAILABLE FROM THIS DIRECTORY.");
+      openLevelSelect(levelRun.id === 1
+        ? "SECTOR 02 · GEAR PRESSURE IS NOW AVAILABLE FROM THIS DIRECTORY."
+        : "SECTOR 03 · VIOLET ENGINE IS UNLOCKED. ITS OPERATION SEQUENCE WILL ARRIVE IN A LATER STAGE.");
       return;
     }
     if (actionName === "level-select") {
       openLevelSelect();
       return;
     }
+    if (actionName === "level-three-unlocked") {
+      updateText(levelsNotice, "SECTOR 03 IS UNLOCKED. ITS OPERATION SEQUENCE WILL ARRIVE IN A LATER STAGE.");
+      levelsNotice.hidden = false;
+      return;
+    }
 
     const screenName = control.dataset.screen;
     if (screenName) {
       if (screenName === "machine") {
-        beginLevelOne();
+        beginLevel(1);
         showScreen("machine");
         return;
       }
       if (screenName === "levels") {
         openLevelSelect();
+        return;
+      }
+      if (screenName === "briefing") {
+        openLevelBriefing(1);
         return;
       }
       showScreen(screenName);

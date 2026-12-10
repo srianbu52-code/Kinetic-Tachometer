@@ -91,7 +91,7 @@
             <header class="panel-header">
               <button class="back-button" type="button" data-action="home"><span aria-hidden="true">←</span> MAIN MENU</button>
               <div class="panel-heading">
-                <span class="panel-kicker">LEVEL 01 BRIEFING <i></i> TRAINING CHAMBER</span>
+                <span class="panel-kicker" id="briefing-kicker">LEVEL 01 BRIEFING <i></i> TRAINING CHAMBER</span>
                 <h2 id="briefing-title">THE FIRST ROTATION</h2>
               </div>
               <button class="close-button" type="button" data-action="home" aria-label="Close briefing">×</button>
@@ -102,20 +102,20 @@
                 <div class="briefing-core"><span></span></div>
                 <span class="briefing-crosshair briefing-crosshair--one"></span>
                 <span class="briefing-crosshair briefing-crosshair--two"></span>
-                <span class="briefing-visual-label">CORE // 01</span>
+                <span class="briefing-visual-label" id="briefing-visual-label">CORE // 01</span>
               </div>
               <article class="briefing-copy">
-                <span class="eyebrow-label"><i></i> MECHANICAL TRAINING PROTOCOL</span>
-                <h3>Master the first<br><em>rotation.</em></h3>
-                <p>Learn to drive, balance, and safely brake two linked flywheels in the induction chamber.</p>
-                <p>Hold both gauges inside their green safe bands for 30 seconds. Training conditions keep wind normal and gravity down.</p>
+                <span class="eyebrow-label" id="briefing-eyebrow"><i></i> MECHANICAL TRAINING PROTOCOL</span>
+                <h3 id="briefing-subtitle">Master the first<br><em>rotation.</em></h3>
+                <p id="briefing-description">Learn to drive, balance, and safely brake two linked flywheels in the induction chamber.</p>
+                <p id="briefing-conditions">Hold both gauges inside their green safe bands for 30 seconds. Training conditions keep wind normal and gravity down.</p>
                 <div class="briefing-specs">
-                  <div><span>LEVEL</span><strong>01 <small>/ 04</small></strong></div>
-                  <div><span>OBJECTIVE</span><strong>SAFE HOLD · 30 SEC</strong></div>
-                  <div><span>CONDITIONS</span><strong class="spec-ready"><i></i> TRAINING</strong></div>
+                  <div><span>LEVEL</span><strong id="briefing-level">01 <small>/ 04</small></strong></div>
+                  <div><span>OBJECTIVE</span><strong id="briefing-objective">SAFE HOLD · 30 SEC</strong></div>
+                  <div><span>CONDITIONS</span><strong class="spec-ready" id="briefing-condition"><i></i> TRAINING</strong></div>
                 </div>
                 <div class="briefing-actions">
-                  <button class="briefing-launch" type="button" data-screen="machine"><span>BEGIN LEVEL 01</span><b aria-hidden="true">↗</b></button>
+                  <button class="briefing-launch" id="briefing-launch" type="button" data-action="begin-level-one"><span>BEGIN LEVEL 01</span><b aria-hidden="true">↗</b></button>
                   <button class="text-action" type="button" data-screen="instructions">REVIEW OPERATING PROTOCOL <span aria-hidden="true">↗</span></button>
                 </div>
               </article>
@@ -128,7 +128,7 @@
             <header class="machine-topbar">
               <button class="back-button" type="button" data-screen="briefing"><span aria-hidden="true">←</span> BRIEFING</button>
               <div class="machine-title">
-                <span>LEVEL 01 <i></i> TRAINING MODE</span>
+                <span><b id="machine-level-label">LEVEL 01</b> <i></i> <span id="machine-mode-label">TRAINING MODE</span></span>
                 <h2 id="machine-screen-title">THE FIRST ROTATION</h2>
               </div>
               <button class="close-button" type="button" data-action="home" aria-label="Exit to main menu">×</button>
@@ -155,7 +155,7 @@
                   </g>
                 </svg>
                 <div class="gauge-readout"><strong id="gauge-a-rpm">000</strong><span>RPM</span></div>
-                <div class="gauge-limit">SAFE BAND <b>120—300 RPM</b></div>
+                <div class="gauge-limit">SAFE BAND <b id="gauge-a-limit">120—300 RPM</b></div>
                 <div class="gauge-status" id="gauge-a-status" data-state="idle"><i></i><b>IDLE</b></div>
               </article>
 
@@ -192,7 +192,7 @@
                 <div class="summary-speed"><strong id="machine-rpm">000</strong><span>AVERAGE RPM</span></div>
                 <div class="summary-target"><span>GEAR RATIO</span><b id="machine-coupling-ratio">1:1</b><span>MAX 480 RPM</span></div>
                 <div class="machine-rpm-track" role="meter" aria-label="Average flywheel speed" aria-valuemin="0" aria-valuemax="480" aria-valuenow="0"><i id="machine-rpm-fill"></i></div>
-                <span class="summary-safe-band">SAFE BAND <b>120—300 RPM</b></span>
+                <span class="summary-safe-band">SAFE BAND <b id="machine-safe-range">120—300 RPM</b></span>
               </div>
 
               <article class="tachometer-gauge" id="gauge-b" data-zone="idle" aria-label="Flywheel B tachometer">
@@ -215,7 +215,7 @@
                   </g>
                 </svg>
                 <div class="gauge-readout"><strong id="gauge-b-rpm">000</strong><span>RPM</span></div>
-                <div class="gauge-limit">SAFE BAND <b>120—300 RPM</b></div>
+                <div class="gauge-limit">SAFE BAND <b id="gauge-b-limit">120—300 RPM</b></div>
                 <div class="gauge-status" id="gauge-b-status" data-state="idle"><i></i><b>IDLE</b></div>
               </article>
             </div>
@@ -411,7 +411,7 @@
                   <circle id="machine-spark-right" class="machine-spark machine-spark--blue" cx="635" cy="345" r="2.5"/>
                 </g>
               </svg>
-              <div class="machine-board-caption"><span></span> DRIVE TRAIN // LINKAGE PREVIEW <span></span></div>
+              <div class="machine-board-caption"><span></span> <b id="machine-board-caption-text">INDUCTION BAY // TRAINING RIG</b> <span></span></div>
             </div>
 
             <section class="machine-controls" aria-label="Momentum crank control system">
@@ -431,7 +431,7 @@
                   <span class="control-key">D</span><strong>RELEASE PRESSURE</strong><small>CONTROLLED BRAKE</small>
                 </button>
               </div>
-              <div class="control-hint level-hud" id="level-hud" aria-label="Level 1 tutorial and survival objective">
+              <div class="control-hint level-hud" id="level-hud" aria-label="Level tutorial and survival objective">
                 <div class="tutorial-hud" id="tutorial-hud">
                   <span class="tutorial-step-index" id="tutorial-step-index">STEP 1 / 4</span>
                   <span class="tutorial-step-name" id="tutorial-step-name">UNDERSTAND THE MACHINE</span>
@@ -439,7 +439,7 @@
                 </div>
                 <div class="survival-hud" id="survival-hud" hidden>
                   <span class="survival-label">SAFE HOLD</span>
-                  <div class="survival-track" id="survival-track" role="progressbar" aria-label="Level 1 survival progress" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" aria-valuetext="Waiting for both flywheels to reach their safe bands"><i id="survival-fill"></i></div>
+                  <div class="survival-track" id="survival-track" role="progressbar" aria-label="Level survival progress" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" aria-valuetext="Waiting for both flywheels to reach their safe bands"><i id="survival-fill"></i></div>
                   <strong class="survival-time" id="survival-time">00:00 / 00:30</strong>
                   <span class="survival-state" id="survival-state">TUTORIAL</span>
                 </div>
@@ -500,7 +500,7 @@
             <header class="panel-header">
               <button class="back-button" type="button" data-action="home"><span aria-hidden="true">←</span> MAIN MENU</button>
               <div class="panel-heading">
-                <span class="panel-kicker">CHAMBER DIRECTORY <i></i> 01 AVAILABLE</span>
+                <span class="panel-kicker" id="levels-kicker">CHAMBER DIRECTORY <i></i> <span id="levels-available-count">02 AVAILABLE</span></span>
                 <h2 id="levels-title">SELECT A SECTOR</h2>
               </div>
               <button class="close-button" type="button" data-action="home" aria-label="Close level select">×</button>
@@ -511,19 +511,20 @@
                 <div class="level-card-top"><span class="level-number">01</span><span class="level-status"><i></i> AVAILABLE</span></div>
                 <div class="level-emblem" aria-hidden="true"><span>✳</span></div>
                 <h3>THE FIRST ROTATION</h3><p>Learn the linked flywheels and hold both safe bands for 30 seconds.</p>
-                <button class="level-open" type="button" data-screen="briefing">OPEN BRIEFING <span aria-hidden="true">→</span></button>
+                <button class="level-open" type="button" data-action="open-level-one-briefing">OPEN BRIEFING <span aria-hidden="true">→</span></button>
               </article>
-              <article class="level-card level-card--locked" aria-label="Sector 02, locked">
-                <div class="level-card-top"><span class="level-number">02</span><span class="level-status">SEALED</span></div>
+              <article class="level-card level-card--available" aria-label="Sector 02, available">
+                <div class="level-card-top"><span class="level-number">02</span><span class="level-status"><i></i> AVAILABLE</span></div>
                 <div class="level-emblem" aria-hidden="true"><span>⌑</span></div>
-                <h3>THE FOUNDRY</h3><p>Chamber sealed. Complete the first ignition to proceed.</p>
-                <div class="level-lock"><span aria-hidden="true">▣</span> LOCKED</div>
+                <h3>GEAR PRESSURE</h3><p>Ride escalating gusts and lulls while balancing tighter flywheel safe bands.</p>
+                <button class="level-open" type="button" data-action="open-level-two-briefing">OPEN BRIEFING <span aria-hidden="true">→</span></button>
               </article>
               <article class="level-card level-card--locked" aria-label="Sector 03, locked">
-                <div class="level-card-top"><span class="level-number">03</span><span class="level-status">SEALED</span></div>
+                <div class="level-card-top"><span class="level-number">03</span><span class="level-status" id="level-three-status">SEALED</span></div>
                 <div class="level-emblem" aria-hidden="true"><span>⌑</span></div>
-                <h3>VIOLET ENGINE</h3><p>Chamber sealed. Complete the first ignition to proceed.</p>
-                <div class="level-lock"><span aria-hidden="true">▣</span> LOCKED</div>
+                <h3>VIOLET ENGINE</h3><p id="level-three-description">Complete Gear Pressure to unlock this sector.</p>
+                <div class="level-lock" id="level-three-lock"><span aria-hidden="true">▣</span> LOCKED</div>
+                <button class="level-open" id="level-three-open" type="button" data-action="level-three-unlocked" hidden>VIEW UNLOCK STATUS <span aria-hidden="true">→</span></button>
               </article>
               <article class="level-card level-card--locked" aria-label="Sector 04, locked">
                 <div class="level-card-top"><span class="level-number">04</span><span class="level-status">SEALED</span></div>
