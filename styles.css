@@ -1129,7 +1129,46 @@ button { color: inherit; }
 .gauge-status[data-state="safe"] { color: #69dca8; }
 .gauge-status[data-state="warning"] { color: #f0c05e; }
 .gauge-status[data-state="critical"] { color: #ff6878; animation: overload-pulse .8s ease-in-out infinite alternate; }
-.machine-summary { display: grid; grid-template-rows: 36px 22px minmax(0, 1fr) 18px 4px 12px; align-items: center; justify-items: center; min-width: 0; height: 100%; padding: 5px 12px; }
+.machine-summary { display: grid; grid-template-rows: 28px 36px 22px minmax(0, 1fr) 18px 4px 12px; align-items: center; justify-items: center; min-width: 0; height: 100%; padding: 5px 12px; }
+.gravity-system { display: grid; grid-template-columns: 21px auto auto minmax(0, 1fr); align-items: center; gap: 0 7px; width: min(100%, 360px); min-width: 0; padding: 3px 9px; border: 1px solid rgba(88, 192, 230, .2); background: linear-gradient(90deg, rgba(28, 89, 119, .16), rgba(101, 69, 150, .12)); color: #80dfff; }
+.gravity-compass { display: grid; width: 21px; height: 21px; place-items: center; border: 1px solid rgba(102, 213, 244, .45); border-radius: 50%; box-shadow: inset 0 0 8px rgba(58, 181, 232, .12), 0 0 8px rgba(58, 181, 232, .1); }
+.gravity-compass svg { display: block; width: 15px; height: 15px; overflow: visible; }
+.gravity-compass circle { fill: rgba(6, 15, 26, .72); stroke: rgba(125, 208, 235, .38); stroke-width: .8; }
+.gravity-arrow { fill: none; stroke: #8de8ff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 3px currentColor); transform-box: fill-box; transform-origin: center; transition: transform .72s cubic-bezier(.2, .8, .2, 1); }
+.gravity-direction { display: grid; gap: 1px; min-width: 0; line-height: 1; }
+.gravity-direction small { color: #788da2; font-size: 5px; font-weight: 700; letter-spacing: .16em; }
+.gravity-direction strong { color: #d3efff; font-family: "Barlow Condensed", sans-serif; font-size: 9px; letter-spacing: .12em; }
+.gravity-counter { padding: 3px 5px; border: 1px solid rgba(135, 157, 189, .24); color: #c2d5e7; font-size: 7px; font-weight: 700; letter-spacing: .08em; white-space: nowrap; }
+.gravity-feedback { justify-self: end; overflow: hidden; color: #75c9e6; font-size: 6px; font-weight: 700; letter-spacing: .12em; text-overflow: ellipsis; white-space: nowrap; }
+.gravity-system[data-direction="left"] { border-color: rgba(115, 145, 255, .3); color: #9ab2ff; }
+.gravity-system[data-direction="up"] { border-color: rgba(168, 126, 255, .32); color: #c4a0ff; }
+.gravity-system[data-direction="right"] { border-color: rgba(105, 179, 255, .3); color: #8cc9ff; }
+.gravity-system[data-direction="left"] .gravity-arrow,
+.gravity-system[data-direction="up"] .gravity-arrow,
+.gravity-system[data-direction="right"] .gravity-arrow { stroke: currentColor; }
+.gravity-system[data-phase="incoming"] { border-color: rgba(255, 170, 87, .72); color: #ffb264; box-shadow: 0 0 13px rgba(255, 143, 57, .15); }
+.gravity-system[data-phase="incoming"] .gravity-feedback { color: #ffc078; animation: gravity-warning-pulse .65s ease-in-out infinite alternate; }
+.gravity-system[data-phase="shift"] { border-color: rgba(113, 220, 255, .8); box-shadow: 0 0 18px rgba(65, 189, 255, .28); }
+.gravity-system[data-phase="shift"] .gravity-compass { animation: gravity-compass-pulse .85s ease-out; }
+.machine-board .gravity-wave { position: absolute; z-index: 0; inset: 5%; opacity: 0; background: radial-gradient(ellipse at center, transparent 40%, rgba(80, 207, 255, .1) 60%, rgba(164, 119, 255, .16) 63%, transparent 76%); pointer-events: none; }
+.machine-frame { transform-box: view-box; transform-origin: center; transition: transform .75s cubic-bezier(.2, .8, .2, 1); }
+.gravity-support { opacity: .8; }
+.gravity-support-axis { transform-box: fill-box; transform-origin: center; transition: transform .75s cubic-bezier(.2, .8, .2, 1); }
+.gravity-support-strut { fill: none; stroke: #8d7449; stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(80, 195, 234, .42)); }
+.gravity-support-brace { fill: none; stroke: #d3ad67; stroke-width: 4; stroke-linecap: square; }
+.gravity-support-bearing { fill: #192432; stroke: #65d8f6; stroke-width: 2; filter: drop-shadow(0 0 4px rgba(81, 213, 255, .54)); }
+.machine-board.is-gravity-shifting .gravity-wave { animation: gravity-energy-wave .85s ease-out both; }
+.machine-board.is-gravity-shifting .machine-frame { filter: drop-shadow(0 0 4px rgba(84, 204, 255, .6)); }
+@keyframes gravity-energy-wave {
+  0% { opacity: 0; transform: scale(.58); }
+  24% { opacity: .8; }
+  100% { opacity: 0; transform: scale(1.12); }
+}
+@keyframes gravity-compass-pulse {
+  0%, 100% { box-shadow: inset 0 0 8px rgba(58, 181, 232, .12), 0 0 8px rgba(58, 181, 232, .1); }
+  45% { box-shadow: inset 0 0 12px rgba(58, 181, 232, .28), 0 0 16px rgba(126, 110, 255, .6); }
+}
+@keyframes gravity-warning-pulse { to { opacity: .55; } }
 .summary-sector { display: flex; align-items: center; gap: 7px; color: #718297; font-size: 7px; font-weight: 700; letter-spacing: .17em; }
 .summary-sector i { width: 3px; height: 3px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 6px var(--orange); }
 .wind-system { display: grid; grid-template-rows: 15px 13px; align-content: center; gap: 2px; width: 100%; min-width: 0; color: #69dfff; }
@@ -1180,8 +1219,8 @@ button { color: inherit; }
 }
 
 @media (max-width: 560px) {
-  .machine-shell { grid-template-rows: 54px 182px minmax(0, 1fr) 105px; }
-  .machine-hud { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 146px 36px; gap: 0 5px; padding: 0 2px; }
+  .machine-shell { grid-template-rows: 54px 198px minmax(0, 1fr) 105px; }
+  .machine-hud { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 146px 52px; gap: 0 5px; padding: 0 2px; }
   .tachometer-gauge:first-child { grid-column: 1; grid-row: 1; }
   .tachometer-gauge:last-child { grid-column: 2; grid-row: 1; }
   .tachometer-gauge { grid-template-rows: 13px 92px 18px 10px 11px; padding: 1px 5px; border-right: 0; border-left: 0; }
@@ -1191,9 +1230,9 @@ button { color: inherit; }
   .gauge-readout strong { min-width: 39px; font-size: 17px; }
   .gauge-readout span, .gauge-limit, .gauge-status { font-size: 6px; }
   .gauge-status { letter-spacing: .06em; }
-  .machine-summary { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto 34px; grid-template-rows: 34px; justify-items: stretch; gap: 0 6px; overflow: hidden; padding: 1px 6px; border-top: 1px solid rgba(167, 193, 214, .1); }
+  .machine-summary { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto 34px; grid-template-rows: 28px 20px; justify-items: stretch; gap: 0 6px; overflow: hidden; padding: 1px 6px; border-top: 1px solid rgba(167, 193, 214, .1); }
   .summary-sector, .summary-safe-band, .summary-speed, .machine-summary .machine-rpm-track { display: none; }
-  .wind-system { grid-column: 1; grid-row: 1; grid-template-rows: 14px 12px; gap: 2px; align-self: center; }
+  .wind-system { grid-column: 1 / -1; grid-row: 1; grid-template-rows: 14px 12px; gap: 2px; align-self: center; }
   .wind-heading { gap: 4px; }
   .wind-mark { font-size: 12px; }
   .wind-kicker { display: none; }
@@ -1203,9 +1242,16 @@ button { color: inherit; }
   .wind-meter { width: auto; min-width: 24px; flex: 1 1 auto; height: 3px; }
   .wind-intensity { font-size: 5px; }
   .wind-warning { max-width: 84px; font-size: 5px; letter-spacing: .04em; }
-  .summary-overall { grid-column: 2; grid-row: 1; justify-self: center; gap: 4px; font-size: 7px; letter-spacing: .05em; }
+  .gravity-system { grid-column: 1; grid-row: 2; grid-template-columns: 18px auto auto minmax(0, 1fr); gap: 0 4px; width: 100%; padding: 0 4px; border: 0; background: transparent; }
+  .gravity-compass { width: 17px; height: 17px; }
+  .gravity-compass svg { width: 13px; height: 13px; }
+  .gravity-direction small { display: none; }
+  .gravity-direction strong { font-size: 8px; letter-spacing: .08em; }
+  .gravity-counter { padding: 2px 3px; font-size: 6px; }
+  .gravity-feedback { font-size: 5px; letter-spacing: .04em; }
+  .summary-overall { grid-column: 2; grid-row: 2; justify-self: center; gap: 4px; font-size: 7px; letter-spacing: .05em; }
   .summary-overall i { width: 4px; height: 4px; }
-  .summary-target { grid-column: 3; grid-row: 1; width: 34px; min-width: 34px; gap: 3px; font-size: 6px; letter-spacing: .04em; }
+  .summary-target { grid-column: 3; grid-row: 2; width: 34px; min-width: 34px; gap: 3px; font-size: 6px; letter-spacing: .04em; }
   .summary-target > span:first-child { display: none; }
   .summary-target b { font-size: 8px; }
   .summary-target > span:last-child { display: none; }
@@ -1222,9 +1268,9 @@ button { color: inherit; }
 }
 
 @media (max-height: 600px) and (max-width: 560px) {
-  .machine-shell { grid-template-rows: 50px 137px minmax(0, 1fr) 98px; }
-  .machine-hud { grid-template-rows: 105px 32px; }
-  .machine-summary { grid-template-rows: 30px; }
+  .machine-shell { grid-template-rows: 50px 153px minmax(0, 1fr) 98px; }
+  .machine-hud { grid-template-rows: 105px 48px; }
+  .machine-summary { grid-template-rows: 27px 19px; }
   .wind-system { grid-template-rows: 12px 10px; }
   .tachometer-gauge { grid-template-rows: 11px 58px 15px 9px 9px; }
   .tachometer-dial { width: 58px; height: 58px; }
@@ -1270,3 +1316,9 @@ button { color: inherit; }
 .machine-art[data-wind="recovering"] .wind-stream,
 .machine-art[data-wind="recovering"] .wind-particle { color: #81dfff; stroke: #81dfff; }
 .machine-art[data-wind="recovering"] .wind-turbine-rotor { color: #75d7fb; stroke: #75d7fb; }
+.game-shell.motion-off .machine-frame,
+.game-shell.motion-off .gravity-arrow,
+.game-shell.motion-off .gravity-support-axis { transition: none; }
+.game-shell.motion-off .machine-board.is-gravity-shifting .gravity-wave,
+.game-shell.motion-off .gravity-system[data-phase="incoming"] .gravity-feedback,
+.game-shell.motion-off .gravity-system[data-phase="shift"] .gravity-compass { animation: none; }

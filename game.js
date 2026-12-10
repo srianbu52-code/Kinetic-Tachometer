@@ -85,6 +85,7 @@
             "M597 575h14", "M127 866h17", "M550 928h18",
           ],
           windTurbines: ["translate(90 500)", "translate(610 500)"],
+          gravitySupports: ["translate(350 260)", "translate(350 740)"],
         }
       : {
           viewBox: "0 0 1200 600",
@@ -110,6 +111,7 @@
             "M706 508h13", "M977 148h17", "M1050 455h18",
           ],
           windTurbines: ["translate(100 300)", "translate(1100 300)"],
+          gravitySupports: ["translate(350 300)", "translate(850 300)"],
         };
 
     machineSvg.setAttribute("viewBox", layout.viewBox);
@@ -133,6 +135,8 @@
     });
     setRequiredSvg("#wind-turbine-left", "transform", layout.windTurbines[0]);
     setRequiredSvg("#wind-turbine-right", "transform", layout.windTurbines[1]);
+    setRequiredSvg("#gravity-support-a", "transform", layout.gravitySupports[0]);
+    setRequiredSvg("#gravity-support-b", "transform", layout.gravitySupports[1]);
     ["#wheel-teeth-left", "#wheel-teeth-right"].forEach((selector) => {
       setRequiredSvg(selector, "d", gearPath(48, 164, 10));
     });
@@ -383,8 +387,15 @@
   const windStreams = machineSvg.querySelector("#machine-wind-streams");
   const windTurbineLeft = machineSvg.querySelector("#wind-turbine-left-rotor");
   const windTurbineRight = machineSvg.querySelector("#wind-turbine-right-rotor");
+  const gravityFrame = machineSvg.querySelector(".machine-frame");
+  const gravitySupportAxes = Array.from(machineSvg.querySelectorAll(".gravity-support-axis"));
   const rpmReadout = stage.querySelector("#machine-rpm");
   const couplingRatioReadout = stage.querySelector("#machine-coupling-ratio");
+  const gravityWidget = stage.querySelector("#gravity-system");
+  const gravityArrow = stage.querySelector("#gravity-arrow");
+  const gravityDirectionReadout = stage.querySelector("#gravity-direction");
+  const gravityCounterReadout = stage.querySelector("#gravity-counter");
+  const gravityFeedbackReadout = stage.querySelector("#gravity-feedback");
   const windWidget = stage.querySelector("#wind-system");
   const windConditionReadout = stage.querySelector("#wind-condition-label");
   const windPhaseTimeReadout = stage.querySelector("#wind-phase-time");
@@ -405,6 +416,13 @@
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const settings = { motion: !reducedMotion, particles: true };
   const RPM_LIMITS = { min: 0, max: 480, warning: 360, stall: 50 };
+  const GRAVITY_ACTIONS_PER_SHIFT = 5;
+  const GRAVITY_DIRECTIONS = [
+    { key: "down", label: "DOWN", rotation: 0, bearingLoad: 0.8 },
+    { key: "left", label: "LEFT", rotation: 90, bearingLoad: 2.4 },
+    { key: "up", label: "UP", rotation: 180, bearingLoad: 3.6 },
+    { key: "right", label: "RIGHT", rotation: 270, bearingLoad: 2.4 },
+  ];
   const WHEEL_LIMITS = {
     left: { safeMin: 120, safeMax: 300, redline: 420 },
     right: { safeMin: 120, safeMax: 300, redline: 420 },
@@ -463,6 +481,12 @@
     streamOffset: 0,
     turbineAngle: 0,
   };
+  const gravity = {
+    directionIndex: 0,
+    actionCount: 0,
+    isShifting: false,
+    feedback: "FIELD STABLE",
+  };
   const rotorAngle = { left: 0, right: 0, idler: 0 };
   let actionLocked = false;
   let machineFrameId = 0;
@@ -470,6 +494,8 @@
   let cooldownTimer = 0;
   let effectTimer = 0;
   let pressTimer = 0;
+  let gravityEffectTimer = 0;
+  let gravityFeedbackTimer = 0;
 
   function getGauge(letter) {
     const prefix = `gauge-${letter}`;
@@ -515,8 +541,16 @@
       !(windStreams instanceof SVGGElement) ||
       !(windTurbineLeft instanceof SVGGElement) ||
       !(windTurbineRight instanceof SVGGElement) ||
+      !(gravityFrame instanceof SVGGElement) ||
+      gravitySupportAxes.length !== 2 ||
+      gravitySupportAxes.some((support) => !(support instanceof SVGGElement)) ||
       !(rpmReadout instanceof HTMLElement) ||
       !(couplingRatioReadout instanceof HTMLElement) ||
+      !(gravityWidget instanceof HTMLElement) ||
+      !(gravityArrow instanceof SVGPathElement) ||
+      !(gravityDirectionReadout instanceof HTMLElement) ||
+      !(gravityCounterReadout instanceof HTMLElement) ||
+      !(gravityFeedbackReadout instanceof HTMLElement) ||
       !(windWidget instanceof HTMLElement) ||
       !(windConditionReadout instanceof HTMLElement) ||
       !(windPhaseTimeReadout instanceof HTMLElement) ||
@@ -635,6 +669,63 @@
       windTurbineLeft.setAttribute("transform", `rotate(${wind.turbineAngle.toFixed(2)})`);
       windTurbineRight.setAttribute("transform", `rotate(${wind.turbineAngle.toFixed(2)})`);
     }
+  }
+
+  function renderGravityState() {
+    const direction = GRAVITY_DIRECTIONS[gravity.directionIndex];
+    const phase = gravity.isShifting
+      ? "shift"
+      : gravity.actionCount === GRAVITY_ACTIONS_PER_SHIFT - 1
+        ? "incoming"
+        : "steady";
+    const countLabel = `${gravity.actionCount}/${GRAVITY_ACTIONS_PER_SHIFT}`;
+    gravityWidget.dataset.direction = direction.key;
+    gravityWidget.dataset.phase = phase;
+    machineBoard.dataset.gravity = direction.key;
+    machineSvg.dataset.gravity = direction.key;
+    gravityFrame.style.transform = `rotate(${direction.rotation}deg)`;
+    for (const support of gravitySupportAxes) {
+      support.style.transform = `rotate(${direction.rotation}deg)`;
+    }
+    gravityArrow.style.transform = `rotate(${direction.rotation}deg)`;
+    gravityCounterReadout.setAttribute(
+      "aria-label",
+      `${gravity.actionCount} of ${GRAVITY_ACTIONS_PER_SHIFT} valid actions${phase === "incoming" ? "; gravity shift incoming" : ""}`,
+    );
+    updateText(gravityDirectionReadout, direction.label);
+    updateText(gravityCounterReadout, countLabel);
+    updateText(gravityFeedbackReadout, gravity.feedback);
+  }
+
+  function recordGravityAction() {
+    gravity.actionCount += 1;
+    if (gravity.actionCount < GRAVITY_ACTIONS_PER_SHIFT) {
+      gravity.feedback = gravity.actionCount === GRAVITY_ACTIONS_PER_SHIFT - 1
+        ? "SHIFT INCOMING"
+        : "FIELD STABLE";
+      renderGravityState();
+      return;
+    }
+
+    gravity.actionCount = 0;
+    gravity.directionIndex = (gravity.directionIndex + 1) % GRAVITY_DIRECTIONS.length;
+    gravity.isShifting = true;
+    gravity.feedback = `GRAVITY SHIFT · ${GRAVITY_DIRECTIONS[gravity.directionIndex].label}`;
+    machineBoard.classList.add("is-gravity-shifting");
+    if (gravityEffectTimer) window.clearTimeout(gravityEffectTimer);
+    gravityEffectTimer = window.setTimeout(() => {
+      gravity.isShifting = false;
+      machineBoard.classList.remove("is-gravity-shifting");
+      gravityEffectTimer = 0;
+      renderGravityState();
+    }, 850);
+    if (gravityFeedbackTimer) window.clearTimeout(gravityFeedbackTimer);
+    gravityFeedbackTimer = window.setTimeout(() => {
+      gravity.feedback = "FIELD STABLE";
+      gravityFeedbackTimer = 0;
+      renderGravityState();
+    }, 1800);
+    renderGravityState();
   }
 
   function gaugeAngle(rpm) {
@@ -806,7 +897,11 @@
   }
 
   function bearingDrag(rpm) {
-    return rpm <= RPM_LIMITS.min ? 0 : BEARING_DRAG_BASE_RPM_PER_SECOND + rpm * BEARING_DRAG_FACTOR;
+    return rpm <= RPM_LIMITS.min
+      ? 0
+      : BEARING_DRAG_BASE_RPM_PER_SECOND +
+        rpm * BEARING_DRAG_FACTOR +
+        GRAVITY_DIRECTIONS[gravity.directionIndex].bearingLoad;
   }
 
   function advancePhysicsStep(deltaSeconds) {
@@ -973,6 +1068,7 @@
       return;
     }
 
+    recordGravityAction();
     const label = button.querySelector("strong");
     updateText(selectedActionReadout, label ? label.textContent.trim() : action.toUpperCase());
     for (const control of controlButtons) {
@@ -1124,6 +1220,7 @@
   });
 
   applySettings();
+  renderGravityState();
   renderMachineState();
   updateControlAvailability();
   for (const screen of screens) {

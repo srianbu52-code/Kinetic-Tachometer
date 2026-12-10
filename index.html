@@ -160,6 +160,17 @@
               </article>
 
               <div class="machine-summary">
+                <div class="gravity-system" id="gravity-system" data-direction="down" data-phase="steady" role="group" aria-label="Gravity direction and crank action counter">
+                  <span class="gravity-compass" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" focusable="false">
+                      <circle cx="12" cy="12" r="10.5"/>
+                      <path class="gravity-arrow" id="gravity-arrow" d="M12 5V18M7 13L12 18 17 13"/>
+                    </svg>
+                  </span>
+                  <span class="gravity-direction"><small>GRAVITY</small><strong id="gravity-direction">DOWN</strong></span>
+                  <span class="gravity-counter" id="gravity-counter" aria-label="0 of 5 valid actions">0/5</span>
+                  <span class="gravity-feedback" id="gravity-feedback" aria-live="polite" aria-atomic="true">FIELD STABLE</span>
+                </div>
                 <div class="wind-system" id="wind-system" data-state="normal" aria-label="Wind system status">
                   <div class="wind-heading">
                     <span class="wind-mark" aria-hidden="true">≋</span>
@@ -213,6 +224,7 @@
               <span class="machine-label machine-label--left">DRIVE A <b>PRIMARY FLYWHEEL</b></span>
               <span class="machine-label machine-label--right">DRIVE B <b>SECONDARY FLYWHEEL</b></span>
               <div class="machine-alert" id="machine-alert" role="alert" aria-live="assertive" hidden><span>⚠</span><b>OVERLOAD</b><small>REDLINE EXCEEDED</small></div>
+              <div class="gravity-wave" aria-hidden="true"></div>
               <svg id="machine-art" viewBox="0 0 1200 600" role="img" aria-labelledby="machine-art-title machine-art-description">
                 <title id="machine-art-title">Induction chamber twin-flywheel assembly</title>
                 <desc id="machine-art-description">Two rotating brass flywheels turn around blue and violet energy cores, linked by a central gear and drive shaft, with side-mounted wind turbines, directional wind streams, and a working crank arm.</desc>
@@ -282,6 +294,22 @@
                   <g id="wind-turbine-right-rotor" class="wind-turbine-rotor" transform="rotate(0)">
                     <path d="M0 0V-29M0 0 25 14M0 0-25 14"/>
                     <circle r="4"/>
+                  </g>
+                </g>
+                <g id="gravity-support-a" class="gravity-support" transform="translate(350 300)" aria-hidden="true">
+                  <g class="gravity-support-axis">
+                    <path class="gravity-support-strut" d="M0 -216V-148M0 148V216"/>
+                    <path class="gravity-support-brace" d="M-15 -210H15M-15 210H15"/>
+                    <circle class="gravity-support-bearing" cy="-164" r="5"/>
+                    <circle class="gravity-support-bearing" cy="164" r="5"/>
+                  </g>
+                </g>
+                <g id="gravity-support-b" class="gravity-support" transform="translate(850 300)" aria-hidden="true">
+                  <g class="gravity-support-axis">
+                    <path class="gravity-support-strut" d="M0 -216V-148M0 148V216"/>
+                    <path class="gravity-support-brace" d="M-15 -210H15M-15 210H15"/>
+                    <circle class="gravity-support-bearing" cy="-164" r="5"/>
+                    <circle class="gravity-support-bearing" cy="164" r="5"/>
                   </g>
                 </g>
 
@@ -431,7 +459,7 @@
                 </article>
                 <article class="instruction-card">
                   <span class="instruction-number">03</span><span class="instruction-glyph instruction-glyph--energy" aria-hidden="true">ϟ</span>
-                  <h3>OPERATE THE CRANK</h3><p>A adds torque to Drive A; the 1:1 gears transfer momentum to B. S balances both rotors in the 120–300 RPM safe band; D applies controlled braking. Wind shifts through normal, gust, lull, and recovery—heed warnings and avoid the 420 RPM redline.</p>
+                  <h3>OPERATE THE CRANK</h3><p>A adds torque to Drive A; the 1:1 gears transfer momentum to B. S balances both rotors in the 120–300 RPM safe band; D applies controlled braking. Every five valid crank actions rotate gravity clockwise and change bearing resistance. Watch the counter as wind shifts through gusts and lulls, and avoid the 420 RPM redline.</p>
                 </article>
               </div>
               <div class="manual-note"><span class="status-dot"></span> CRANK KEYS // A ACCELERATE · S STABILIZE · D RELEASE PRESSURE</div>
