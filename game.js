@@ -351,7 +351,7 @@
   const rightRotor = machineSvg.querySelector("#wheel-right .machine-rotor");
   const idlerRotor = machineSvg.querySelector("#coupling-gear .idler-rotor");
   const rpmReadout = stage.querySelector("#machine-rpm");
-  const targetRpmReadout = stage.querySelector("#machine-target-rpm");
+  const couplingRatioReadout = stage.querySelector("#machine-coupling-ratio");
   const rpmMeter = stage.querySelector(".machine-rpm-track");
   const rpmFill = stage.querySelector("#machine-rpm-fill");
   const overallStateReadout = stage.querySelector("#machine-overall-state");
@@ -364,15 +364,48 @@
   const controlButtons = Array.from(stage.querySelectorAll(".crank-control"));
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const settings = { motion: !reducedMotion, particles: true };
-  const RPM_LIMITS = { min: 0, max: 480, safeMin: 120, safeMax: 300, warning: 360, redline: 420 };
+  const RPM_LIMITS = { min: 0, max: 480, warning: 360, stall: 50 };
+  const WHEEL_LIMITS = {
+    left: { safeMin: 120, safeMax: 300, redline: 420 },
+    right: { safeMin: 120, safeMax: 300, redline: 420 },
+  };
+  const MACHINE_STATE_TONES = {
+    OVERLOAD: "overload",
+    "REDLINE APPROACH": "warning",
+    "HIGH PRESSURE": "warning",
+    "STALL RISK": "warning",
+    STALLED: "stall",
+    STABLE: "stable",
+    STANDBY: "standby",
+    COASTING: "coasting",
+  };
+  const COUPLING_RATIO = 1;
   const ACTION_COOLDOWN_MS = 480;
   const ACCELERATION_STEP_RPM = 80;
-  const PRESSURE_RELEASE_STEP_RPM = 110;
+  const DRIVE_DELIVERY_RPM_PER_SECOND = 200;
+  const MAX_DRIVE_IMPULSE_RPM = 480;
+  const PRESSURE_RELEASE_SECONDS_PER_ACTION = 1;
+  const MAX_PRESSURE_RELEASE_SECONDS = 2.5;
+  const PRESSURE_BRAKE_RPM_PER_SECOND = 150;
+  const COUPLING_GAIN = 1.1;
+  const STABILIZATION_GAIN = 1.3;
+  const MAX_STABILIZATION_RPM_PER_SECOND = 160;
+  const BEARING_DRAG_BASE_RPM_PER_SECOND = 2;
+  const BEARING_DRAG_FACTOR = 0.03;
+  const PHYSICS_STEP_SECONDS = 1 / 120;
+  const MAX_FRAME_DELTA_SECONDS = 0.1;
   const VISUAL_DEGREES_PER_RPM_SECOND = 0.75;
-  const flywheelSpeed = { leftRPM: 0, rightRPM: 0, targetRPM: 0 };
+  const flywheelSpeed = { leftRPM: 0, rightRPM: 0 };
+  const physics = {
+    accumulatorSeconds: 0,
+    driveImpulseRPM: 0,
+    pressureReleaseSeconds: 0,
+    stabilizing: false,
+    stabilizationTargetRPM: 0,
+    hasBeenDriven: false,
+  };
   const rotorAngle = { left: 0, right: 0, idler: 0 };
   let actionLocked = false;
-  let stabilizing = false;
   let machineFrameId = 0;
   let previousFrameTime = 0;
   let cooldownTimer = 0;
@@ -421,7 +454,7 @@
       !(rightRotor instanceof SVGGElement) ||
       !(idlerRotor instanceof SVGGElement) ||
       !(rpmReadout instanceof HTMLElement) ||
-      !(targetRpmReadout instanceof HTMLElement) ||
+      !(couplingRatioReadout instanceof HTMLElement) ||
       !(rpmMeter instanceof HTMLElement) ||
       !(rpmFill instanceof HTMLElement) ||
       !(overallStateReadout instanceof HTMLElement) ||
@@ -462,12 +495,12 @@
     return `M${start.x.toFixed(2)} ${start.y.toFixed(2)}A${radius} ${radius} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
   }
 
-  function initializeGauge(gauge) {
+  function initializeGauge(gauge, wheelLimits) {
     gauge.track.setAttribute("d", gaugeArc(RPM_LIMITS.min, RPM_LIMITS.max, 77));
-    gauge.idleZone.setAttribute("d", gaugeArc(RPM_LIMITS.min, RPM_LIMITS.safeMin, 77));
-    gauge.safeZone.setAttribute("d", gaugeArc(RPM_LIMITS.safeMin, RPM_LIMITS.safeMax, 77));
-    gauge.warningZone.setAttribute("d", gaugeArc(RPM_LIMITS.safeMax, RPM_LIMITS.redline, 77));
-    gauge.criticalZone.setAttribute("d", gaugeArc(RPM_LIMITS.redline, RPM_LIMITS.max, 77));
+    gauge.idleZone.setAttribute("d", gaugeArc(RPM_LIMITS.min, wheelLimits.safeMin, 77));
+    gauge.safeZone.setAttribute("d", gaugeArc(wheelLimits.safeMin, wheelLimits.safeMax, 77));
+    gauge.warningZone.setAttribute("d", gaugeArc(wheelLimits.safeMax, wheelLimits.redline, 77));
+    gauge.criticalZone.setAttribute("d", gaugeArc(wheelLimits.redline, RPM_LIMITS.max, 77));
 
     const tickPath = (major) => {
       const segments = [];
@@ -496,34 +529,36 @@
     }
   }
 
-  initializeGauge(gauges.left);
-  initializeGauge(gauges.right);
+  initializeGauge(gauges.left, WHEEL_LIMITS.left);
+  initializeGauge(gauges.right, WHEEL_LIMITS.right);
 
-  function renderGauge(gauge, rpm) {
+  function renderGauge(gauge, rpm, wheelLimits, hasBeenDriven) {
     const boundedRPM = Math.max(RPM_LIMITS.min, Math.min(RPM_LIMITS.max, rpm));
     gauge.needle.setAttribute("transform", `rotate(${gaugeAngle(boundedRPM).toFixed(2)} 100 100)`);
     updateText(gauge.rpmReadout, formatRpm(boundedRPM));
 
-    const zone = boundedRPM >= RPM_LIMITS.redline
+    const zone = boundedRPM >= wheelLimits.redline
       ? "critical"
-      : boundedRPM >= RPM_LIMITS.safeMax
+      : boundedRPM > wheelLimits.safeMax
         ? "warning"
-        : boundedRPM >= RPM_LIMITS.safeMin
+        : boundedRPM >= wheelLimits.safeMin
           ? "safe"
           : "idle";
     if (gauge.root.dataset.zone !== zone) gauge.root.dataset.zone = zone;
 
-    const state = boundedRPM >= RPM_LIMITS.redline
+    const state = boundedRPM >= wheelLimits.redline
       ? ["critical", "OVERLOAD"]
       : boundedRPM >= RPM_LIMITS.warning
         ? ["warning", "REDLINE APPROACH"]
-        : boundedRPM > RPM_LIMITS.safeMax
+        : boundedRPM > wheelLimits.safeMax
           ? ["warning", "WARNING"]
-          : boundedRPM >= RPM_LIMITS.safeMin
+          : boundedRPM >= wheelLimits.safeMin
             ? ["safe", "SAFE"]
-            : boundedRPM > RPM_LIMITS.min
+            : boundedRPM > RPM_LIMITS.stall
               ? ["idle", "LOW SPEED"]
-              : ["idle", "IDLE"];
+              : hasBeenDriven
+                ? ["stall", boundedRPM <= 1 ? "STALLED" : "STALL RISK"]
+                : ["idle", "IDLE"];
     if (gauge.status.dataset.state !== state[0]) gauge.status.dataset.state = state[0];
     updateText(gauge.statusLabel, state[1]);
     gauge.dial.setAttribute("aria-valuenow", String(Math.round(boundedRPM)));
@@ -533,87 +568,188 @@
   function renderMachineState() {
     const averageRpm = (flywheelSpeed.leftRPM + flywheelSpeed.rightRPM) / 2;
     const currentText = formatRpm(averageRpm);
-    const targetText = formatRpm(flywheelSpeed.targetRPM);
     updateText(rpmReadout, currentText);
-    updateText(targetRpmReadout, targetText);
-    renderGauge(gauges.left, flywheelSpeed.leftRPM);
-    renderGauge(gauges.right, flywheelSpeed.rightRPM);
+    updateText(couplingRatioReadout, `${1 / COUPLING_RATIO}:1`);
+    renderGauge(gauges.left, flywheelSpeed.leftRPM, WHEEL_LIMITS.left, physics.hasBeenDriven);
+    renderGauge(gauges.right, flywheelSpeed.rightRPM, WHEEL_LIMITS.right, physics.hasBeenDriven);
 
     const progress = averageRpm / RPM_LIMITS.max;
     rpmFill.style.transform = `scaleX(${progress})`;
     rpmMeter.setAttribute("aria-valuenow", String(Math.round(averageRpm)));
     rpmMeter.setAttribute("aria-valuetext", `${currentText} RPM`);
 
-    const targetDifference = flywheelSpeed.targetRPM - averageRpm;
     const peakRpm = Math.max(flywheelSpeed.leftRPM, flywheelSpeed.rightRPM);
-    const overloadedWheels = [
-      flywheelSpeed.leftRPM >= RPM_LIMITS.redline ? "FLYWHEEL A" : "",
-      flywheelSpeed.rightRPM >= RPM_LIMITS.redline ? "FLYWHEEL B" : "",
-    ].filter(Boolean);
-    const stateLabel = peakRpm >= RPM_LIMITS.redline
-      ? "OVERLOAD"
-      : peakRpm >= RPM_LIMITS.warning
-        ? "REDLINE APPROACH"
-        : stabilizing && Math.abs(targetDifference) > 3
-          ? "STABILIZING"
-          : averageRpm > RPM_LIMITS.safeMax
-            ? "HIGH PRESSURE"
-            : targetDifference < -3
-              ? "VENTING"
-              : targetDifference > 3
-                ? "ACCELERATING"
-                : averageRpm >= RPM_LIMITS.safeMin
-                  ? "STABLE"
-                  : averageRpm > RPM_LIMITS.min
-                    ? "LOW POWER"
-                    : "STANDBY";
-    const stateTone = stateLabel === "OVERLOAD" ? "overload"
-      : stateLabel === "REDLINE APPROACH" || stateLabel === "HIGH PRESSURE" ? "warning"
-        : stateLabel === "STABLE" ? "stable"
-          : stateLabel === "STANDBY" || stateLabel === "LOW POWER" ? "standby"
-            : "active";
+    const lowestRpm = Math.min(flywheelSpeed.leftRPM, flywheelSpeed.rightRPM);
+    const isInSafeRange =
+      flywheelSpeed.leftRPM >= WHEEL_LIMITS.left.safeMin &&
+      flywheelSpeed.leftRPM <= WHEEL_LIMITS.left.safeMax &&
+      flywheelSpeed.rightRPM >= WHEEL_LIMITS.right.safeMin &&
+      flywheelSpeed.rightRPM <= WHEEL_LIMITS.right.safeMax;
+    const gearSlip = Math.abs(flywheelSpeed.rightRPM - flywheelSpeed.leftRPM * COUPLING_RATIO);
+    const overloadedWheels = [];
+    if (flywheelSpeed.leftRPM >= WHEEL_LIMITS.left.redline) {
+      overloadedWheels.push(`FLYWHEEL A ${WHEEL_LIMITS.left.redline}`);
+    }
+    if (flywheelSpeed.rightRPM >= WHEEL_LIMITS.right.redline) {
+      overloadedWheels.push(`FLYWHEEL B ${WHEEL_LIMITS.right.redline}`);
+    }
+    let stateLabel = "STANDBY";
+    if (overloadedWheels.length > 0) stateLabel = "OVERLOAD";
+    else if (peakRpm >= RPM_LIMITS.warning) stateLabel = "REDLINE APPROACH";
+    else if (physics.stabilizing) stateLabel = "STABILIZING";
+    else if (physics.pressureReleaseSeconds > 0) stateLabel = "PRESSURE VENTING";
+    else if (physics.driveImpulseRPM > 0) stateLabel = "ACCELERATING";
+    else if (physics.hasBeenDriven && lowestRpm <= RPM_LIMITS.stall) {
+      stateLabel = peakRpm <= 1 ? "STALLED" : "STALL RISK";
+    } else if (
+      flywheelSpeed.leftRPM > WHEEL_LIMITS.left.safeMax ||
+      flywheelSpeed.rightRPM > WHEEL_LIMITS.right.safeMax
+    ) {
+      stateLabel = "HIGH PRESSURE";
+    } else if (isInSafeRange && gearSlip <= 8) stateLabel = "STABLE";
+    else if (physics.hasBeenDriven && peakRpm > 1) stateLabel = "COASTING";
+    else if (physics.hasBeenDriven) stateLabel = "STALLED";
+    const stateTone = MACHINE_STATE_TONES[stateLabel] || "active";
     if (overallStateReadout.dataset.state !== stateTone) overallStateReadout.dataset.state = stateTone;
     updateText(overallStateLabel, stateLabel);
     machineAlert.hidden = overloadedWheels.length === 0;
     if (overloadedWheels.length > 0) {
-      updateText(machineAlertDetail, `${overloadedWheels.join(" + ")} // REDLINE ${RPM_LIMITS.redline} RPM`);
+      updateText(machineAlertDetail, `${overloadedWheels.join(" + ")} RPM // REDLINE EXCEEDED`);
     }
 
-    if (stabilizing &&
-        Math.abs(flywheelSpeed.leftRPM - flywheelSpeed.targetRPM) < 1 &&
-        Math.abs(flywheelSpeed.rightRPM - flywheelSpeed.targetRPM) < 1) {
-      updateText(feedbackText, "SAFE RANGE REACHED");
-      feedbackReadout.dataset.tone = "blue";
-      stabilizing = false;
-    }
-
+    machineBoard.classList.toggle("is-accelerating", physics.driveImpulseRPM > 0);
+    machineBoard.classList.toggle("is-stabilizing", physics.stabilizing);
+    machineBoard.classList.toggle("is-releasing", physics.pressureReleaseSeconds > 0);
+    machineBoard.classList.toggle("is-critical", peakRpm >= RPM_LIMITS.warning);
+    machineBoard.classList.toggle("is-coasting", peakRpm > 1 && physics.driveImpulseRPM <= 0 && physics.pressureReleaseSeconds <= 0 && !physics.stabilizing);
+    const energyLevel = peakRpm / RPM_LIMITS.max;
+    machineSvg.style.setProperty("--energy-glow", `${(3 + energyLevel * 14).toFixed(1)}px`);
+    updateControlAvailability();
   }
 
   function updateRotors(deltaSeconds) {
     const leftSpeed = flywheelSpeed.leftRPM * VISUAL_DEGREES_PER_RPM_SECOND;
     const rightSpeed = flywheelSpeed.rightRPM * VISUAL_DEGREES_PER_RPM_SECOND;
-    const sharedSpeed = (flywheelSpeed.leftRPM + flywheelSpeed.rightRPM) / 2;
+    const idlerSpeed = -(flywheelSpeed.leftRPM + flywheelSpeed.rightRPM) * VISUAL_DEGREES_PER_RPM_SECOND;
     rotorAngle.left = (rotorAngle.left + leftSpeed * deltaSeconds) % 360;
     rotorAngle.right = (rotorAngle.right + rightSpeed * deltaSeconds) % 360;
-    rotorAngle.idler = (rotorAngle.idler - sharedSpeed * VISUAL_DEGREES_PER_RPM_SECOND * 2 * deltaSeconds) % 360;
+    rotorAngle.idler = (rotorAngle.idler + idlerSpeed * deltaSeconds) % 360;
     leftRotor.setAttribute("transform", `rotate(${rotorAngle.left.toFixed(2)})`);
     rightRotor.setAttribute("transform", `rotate(${rotorAngle.right.toFixed(2)})`);
     idlerRotor.setAttribute("transform", `rotate(${rotorAngle.idler.toFixed(2)})`);
+  }
+
+  function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+
+  function bearingDrag(rpm) {
+    return rpm <= RPM_LIMITS.min ? 0 : BEARING_DRAG_BASE_RPM_PER_SECOND + rpm * BEARING_DRAG_FACTOR;
+  }
+
+  function advancePhysicsStep(deltaSeconds) {
+    const leftRPM = flywheelSpeed.leftRPM;
+    const rightRPM = flywheelSpeed.rightRPM;
+    const leftDrag = bearingDrag(leftRPM);
+    const rightDrag = bearingDrag(rightRPM);
+    let leftAcceleration = -leftDrag;
+    let rightAcceleration = -rightDrag;
+
+    if (physics.driveImpulseRPM > 0 && leftRPM < RPM_LIMITS.max) {
+      const deliveredImpulse = Math.min(
+        physics.driveImpulseRPM,
+        DRIVE_DELIVERY_RPM_PER_SECOND * deltaSeconds,
+      );
+      physics.driveImpulseRPM -= deliveredImpulse;
+      leftAcceleration += deliveredImpulse / deltaSeconds;
+    } else if (leftRPM >= RPM_LIMITS.max) {
+      physics.driveImpulseRPM = 0;
+    }
+
+    if (physics.pressureReleaseSeconds > 0) {
+      if (leftRPM > WHEEL_LIMITS.left.safeMax) {
+        leftAcceleration -= Math.min(
+          PRESSURE_BRAKE_RPM_PER_SECOND,
+          (leftRPM - WHEEL_LIMITS.left.safeMax) / deltaSeconds,
+        );
+      }
+      if (rightRPM > WHEEL_LIMITS.right.safeMax) {
+        rightAcceleration -= Math.min(
+          PRESSURE_BRAKE_RPM_PER_SECOND,
+          (rightRPM - WHEEL_LIMITS.right.safeMax) / deltaSeconds,
+        );
+      }
+      physics.pressureReleaseSeconds = Math.max(0, physics.pressureReleaseSeconds - deltaSeconds);
+    }
+
+    if (physics.stabilizing) {
+      leftAcceleration += clamp(
+        (physics.stabilizationTargetRPM - leftRPM) * STABILIZATION_GAIN + leftDrag,
+        -MAX_STABILIZATION_RPM_PER_SECOND,
+        MAX_STABILIZATION_RPM_PER_SECOND,
+      );
+      rightAcceleration += clamp(
+        (physics.stabilizationTargetRPM - rightRPM) * STABILIZATION_GAIN + rightDrag,
+        -MAX_STABILIZATION_RPM_PER_SECOND,
+        MAX_STABILIZATION_RPM_PER_SECOND,
+      );
+    }
+
+    const gearSlip = rightRPM - leftRPM * COUPLING_RATIO;
+    const couplingAcceleration = gearSlip * COUPLING_GAIN;
+    leftAcceleration += couplingAcceleration * COUPLING_RATIO;
+    rightAcceleration -= couplingAcceleration;
+
+    flywheelSpeed.leftRPM = clamp(
+      leftRPM + leftAcceleration * deltaSeconds,
+      RPM_LIMITS.min,
+      RPM_LIMITS.max,
+    );
+    flywheelSpeed.rightRPM = clamp(
+      rightRPM + rightAcceleration * deltaSeconds,
+      RPM_LIMITS.min,
+      RPM_LIMITS.max,
+    );
+
+    if (physics.stabilizing &&
+        Math.abs(flywheelSpeed.leftRPM - physics.stabilizationTargetRPM) <= 4 &&
+        Math.abs(flywheelSpeed.rightRPM - physics.stabilizationTargetRPM) <= 4 &&
+        Math.abs(flywheelSpeed.rightRPM - flywheelSpeed.leftRPM * COUPLING_RATIO) <= 6) {
+      physics.stabilizing = false;
+      return true;
+    }
+    return false;
+  }
+
+  function advancePhysics(elapsedSeconds) {
+    physics.accumulatorSeconds = Math.min(
+      physics.accumulatorSeconds + elapsedSeconds,
+      PHYSICS_STEP_SECONDS * 12,
+    );
+    let stabilizationCompleted = false;
+    while (physics.accumulatorSeconds >= PHYSICS_STEP_SECONDS) {
+      stabilizationCompleted = advancePhysicsStep(PHYSICS_STEP_SECONDS) || stabilizationCompleted;
+      physics.accumulatorSeconds -= PHYSICS_STEP_SECONDS;
+    }
+    return stabilizationCompleted;
   }
 
   function runMachineFrame(timestamp) {
     machineFrameId = 0;
     if (!machineScreen.classList.contains("is-active")) return;
 
-    const deltaSeconds = previousFrameTime === 0 ? 0 : Math.min((timestamp - previousFrameTime) / 1000, 0.05);
+    const deltaSeconds = previousFrameTime === 0
+      ? 0
+      : Math.min(Math.max((timestamp - previousFrameTime) / 1000, 0), MAX_FRAME_DELTA_SECONDS);
     previousFrameTime = timestamp;
-    const blend = 1 - Math.exp(-deltaSeconds / 0.9);
-    flywheelSpeed.leftRPM += (flywheelSpeed.targetRPM - flywheelSpeed.leftRPM) * blend;
-    flywheelSpeed.rightRPM += (flywheelSpeed.targetRPM - flywheelSpeed.rightRPM) * blend;
-    flywheelSpeed.leftRPM = Math.max(RPM_LIMITS.min, Math.min(RPM_LIMITS.max, flywheelSpeed.leftRPM));
-    flywheelSpeed.rightRPM = Math.max(RPM_LIMITS.min, Math.min(RPM_LIMITS.max, flywheelSpeed.rightRPM));
 
-    if (settings.motion && deltaSeconds > 0) updateRotors(deltaSeconds);
+    if (deltaSeconds > 0) {
+      if (advancePhysics(deltaSeconds)) {
+        updateText(feedbackText, "SAFE RANGE REACHED · DRIVE BALANCED");
+        feedbackReadout.dataset.tone = "blue";
+      }
+      if (settings.motion) updateRotors(deltaSeconds);
+    }
     renderMachineState();
     machineFrameId = window.requestAnimationFrame(runMachineFrame);
   }
@@ -637,25 +773,36 @@
 
     let message = "";
     let tone = "gold";
-    stabilizing = false;
 
     if (action === "accelerate") {
-      flywheelSpeed.targetRPM = Math.min(RPM_LIMITS.max, flywheelSpeed.targetRPM + ACCELERATION_STEP_RPM);
-      message = `SPEED INCREASED · TARGET ${formatRpm(flywheelSpeed.targetRPM)} RPM`;
+      physics.stabilizing = false;
+      physics.pressureReleaseSeconds = 0;
+      physics.driveImpulseRPM = Math.min(
+        MAX_DRIVE_IMPULSE_RPM,
+        physics.driveImpulseRPM + ACCELERATION_STEP_RPM,
+      );
+      physics.hasBeenDriven = true;
+      message = "TORQUE APPLIED · DRIVE A → LINKED DRIVE B";
       tone = "blue";
     } else if (action === "stabilize") {
       const currentRpm = (flywheelSpeed.leftRPM + flywheelSpeed.rightRPM) / 2;
-      flywheelSpeed.targetRPM = currentRpm < RPM_LIMITS.safeMin
-        ? RPM_LIMITS.safeMin
-        : currentRpm > RPM_LIMITS.safeMax
-          ? RPM_LIMITS.safeMax
-          : Math.round(currentRpm);
-      message = `STABILIZING · SAFE BAND ${RPM_LIMITS.safeMin}—${RPM_LIMITS.safeMax} RPM`;
+      const safeTargetMin = Math.max(WHEEL_LIMITS.left.safeMin, WHEEL_LIMITS.right.safeMin) + 40;
+      const safeTargetMax = Math.min(WHEEL_LIMITS.left.safeMax, WHEEL_LIMITS.right.safeMax) - 40;
+      physics.driveImpulseRPM = 0;
+      physics.pressureReleaseSeconds = 0;
+      physics.stabilizationTargetRPM = clamp(currentRpm, safeTargetMin, safeTargetMax);
+      physics.stabilizing = true;
+      physics.hasBeenDriven = true;
+      message = `STABILIZING · COUPLED TARGET ${formatRpm(physics.stabilizationTargetRPM)} RPM`;
       tone = "blue";
-      stabilizing = true;
     } else if (action === "release") {
-      flywheelSpeed.targetRPM = Math.max(RPM_LIMITS.min, flywheelSpeed.targetRPM - PRESSURE_RELEASE_STEP_RPM);
-      message = `PRESSURE RELEASED · TARGET ${formatRpm(flywheelSpeed.targetRPM)} RPM`;
+      physics.stabilizing = false;
+      physics.driveImpulseRPM = 0;
+      physics.pressureReleaseSeconds = Math.min(
+        MAX_PRESSURE_RELEASE_SECONDS,
+        physics.pressureReleaseSeconds + PRESSURE_RELEASE_SECONDS_PER_ACTION,
+      );
+      message = "PRESSURE VENTING · CONTROLLED BRAKE";
       tone = "violet";
     } else {
       return;
@@ -697,10 +844,23 @@
   }
 
   function updateControlAvailability() {
+    const safeAndCoupled =
+      flywheelSpeed.leftRPM >= WHEEL_LIMITS.left.safeMin &&
+      flywheelSpeed.leftRPM <= WHEEL_LIMITS.left.safeMax &&
+      flywheelSpeed.rightRPM >= WHEEL_LIMITS.right.safeMin &&
+      flywheelSpeed.rightRPM <= WHEEL_LIMITS.right.safeMax &&
+      Math.abs(flywheelSpeed.rightRPM - flywheelSpeed.leftRPM * COUPLING_RATIO) <= 6 &&
+      physics.driveImpulseRPM <= 0.1 &&
+      !physics.stabilizing;
     for (const button of controlButtons) {
-      const atUpperLimit = button.dataset.control === "accelerate" && flywheelSpeed.targetRPM >= RPM_LIMITS.max;
-      const atLowerLimit = button.dataset.control === "release" && flywheelSpeed.targetRPM <= RPM_LIMITS.min;
-      button.disabled = actionLocked || atUpperLimit || atLowerLimit;
+      const control = button.dataset.control;
+      const atUpperLimit = control === "accelerate" &&
+        (flywheelSpeed.leftRPM >= RPM_LIMITS.max - 0.1 || physics.driveImpulseRPM >= MAX_DRIVE_IMPULSE_RPM);
+      const alreadyStable = control === "stabilize" && safeAndCoupled;
+      const noExcessPressure = control === "release" &&
+        flywheelSpeed.leftRPM <= WHEEL_LIMITS.left.safeMax &&
+        flywheelSpeed.rightRPM <= WHEEL_LIMITS.right.safeMax;
+      button.disabled = actionLocked || atUpperLimit || alreadyStable || noExcessPressure;
     }
   }
 

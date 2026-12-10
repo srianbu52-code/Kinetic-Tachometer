@@ -137,7 +137,7 @@
             <div class="machine-hud" aria-label="Live flywheel tachometers and machine status">
               <article class="tachometer-gauge" id="gauge-a" data-zone="idle" aria-label="Flywheel A tachometer">
                 <header class="gauge-header"><h3>FLYWHEEL A</h3><span>DRIVE A</span></header>
-                <svg class="tachometer-dial" viewBox="0 0 200 200" role="meter" aria-label="Flywheel A RPM gauge" aria-valuemin="0" aria-valuemax="480" aria-valuenow="0" aria-valuetext="000 RPM, idle">
+                <svg class="tachometer-dial" viewBox="0 0 200 200" role="meter" aria-label="Flywheel A RPM gauge, safe band 120 to 300 RPM, redline 420 RPM" aria-valuemin="0" aria-valuemax="480" aria-valuenow="0" aria-valuetext="000 RPM, idle">
                   <circle class="gauge-well" cx="100" cy="100" r="91"/>
                   <path id="gauge-a-track" class="gauge-track"/>
                   <path id="gauge-a-idle-zone" class="gauge-zone gauge-zone--idle"/>
@@ -155,7 +155,7 @@
                   </g>
                 </svg>
                 <div class="gauge-readout"><strong id="gauge-a-rpm">000</strong><span>RPM</span></div>
-                <div class="gauge-limit">SAFE MAX <b>300 RPM</b></div>
+                <div class="gauge-limit">SAFE BAND <b>120—300 RPM</b></div>
                 <div class="gauge-status" id="gauge-a-status" data-state="idle"><i></i><b>IDLE</b></div>
               </article>
 
@@ -165,14 +165,14 @@
                   <i></i><strong id="machine-overall-label">STANDBY</strong>
                 </div>
                 <div class="summary-speed"><strong id="machine-rpm">000</strong><span>AVERAGE RPM</span></div>
-                <div class="summary-target"><span>TARGET</span><b id="machine-target-rpm">000</b><span>MAX 480 RPM</span></div>
+                <div class="summary-target"><span>GEAR RATIO</span><b id="machine-coupling-ratio">1:1</b><span>MAX 480 RPM</span></div>
                 <div class="machine-rpm-track" role="meter" aria-label="Average flywheel speed" aria-valuemin="0" aria-valuemax="480" aria-valuenow="0"><i id="machine-rpm-fill"></i></div>
                 <span class="summary-safe-band">SAFE BAND <b>120—300 RPM</b></span>
               </div>
 
               <article class="tachometer-gauge" id="gauge-b" data-zone="idle" aria-label="Flywheel B tachometer">
                 <header class="gauge-header"><h3>FLYWHEEL B</h3><span>DRIVE B</span></header>
-                <svg class="tachometer-dial" viewBox="0 0 200 200" role="meter" aria-label="Flywheel B RPM gauge" aria-valuemin="0" aria-valuemax="480" aria-valuenow="0" aria-valuetext="000 RPM, idle">
+                <svg class="tachometer-dial" viewBox="0 0 200 200" role="meter" aria-label="Flywheel B RPM gauge, safe band 120 to 300 RPM, redline 420 RPM" aria-valuemin="0" aria-valuemax="480" aria-valuenow="0" aria-valuetext="000 RPM, idle">
                   <circle class="gauge-well" cx="100" cy="100" r="91"/>
                   <path id="gauge-b-track" class="gauge-track"/>
                   <path id="gauge-b-idle-zone" class="gauge-zone gauge-zone--idle"/>
@@ -190,7 +190,7 @@
                   </g>
                 </svg>
                 <div class="gauge-readout"><strong id="gauge-b-rpm">000</strong><span>RPM</span></div>
-                <div class="gauge-limit">SAFE MAX <b>300 RPM</b></div>
+                <div class="gauge-limit">SAFE BAND <b>120—300 RPM</b></div>
                 <div class="gauge-status" id="gauge-b-status" data-state="idle"><i></i><b>IDLE</b></div>
               </article>
             </div>
@@ -353,13 +353,13 @@
               </div>
               <div class="control-buttons" role="group" aria-label="Flywheel controls. Keyboard shortcuts A, S, and D.">
                 <button class="crank-control crank-control--accelerate" type="button" data-control="accelerate" aria-keyshortcuts="A" aria-pressed="false">
-                  <span class="control-key">A</span><strong>ACCELERATE</strong><small>+80 RPM</small>
+                  <span class="control-key">A</span><strong>ACCELERATE</strong><small>80 RPM IMPULSE</small>
                 </button>
                 <button class="crank-control crank-control--stabilize" type="button" data-control="stabilize" aria-keyshortcuts="S" aria-pressed="false">
                   <span class="control-key">S</span><strong>STABILIZE</strong><small>SAFE BAND</small>
                 </button>
                 <button class="crank-control crank-control--release" type="button" data-control="release" aria-keyshortcuts="D" aria-pressed="false">
-                  <span class="control-key">D</span><strong>RELEASE PRESSURE</strong><small>−110 RPM</small>
+                  <span class="control-key">D</span><strong>RELEASE PRESSURE</strong><small>CONTROLLED BRAKE</small>
                 </button>
               </div>
               <div class="control-hint">OPERATING WINDOW <b>120—300 RPM</b><span></span> PRESS <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></div>
@@ -390,7 +390,7 @@
                 </article>
                 <article class="instruction-card">
                   <span class="instruction-number">03</span><span class="instruction-glyph instruction-glyph--energy" aria-hidden="true">ϟ</span>
-                  <h3>OPERATE THE CRANK</h3><p>Use A / S / D or the controls to accelerate, stabilize in the 120–300 RPM safe band, or release pressure.</p>
+                  <h3>OPERATE THE CRANK</h3><p>A adds torque to Drive A; the 1:1 gears transfer momentum to B. S balances both rotors inside 120–300 RPM. D applies controlled braking. Avoid the 420 RPM redline and keep both above stall speed.</p>
                 </article>
               </div>
               <div class="manual-note"><span class="status-dot"></span> CRANK KEYS // A ACCELERATE · S STABILIZE · D RELEASE PRESSURE</div>

@@ -1205,3 +1205,26 @@ button { color: inherit; }
   .gauge-readout strong { font-size: 14px; }
   .summary-overall, .summary-target { font-size: 6px; }
 }
+
+.gauge-status[data-state="stall"] { color: #ff9a70; }
+.summary-overall[data-state="stall"] { color: #ff9a70; }
+.summary-overall[data-state="coasting"] { color: #c9ab72; }
+#machine-art .machine-core-aura { filter: drop-shadow(0 0 var(--energy-glow, 3px) #39d6ff); }
+#machine-art .machine-core-aura--violet { filter: drop-shadow(0 0 var(--energy-glow, 3px) #a166ff); }
+.machine-board.is-coasting .machine-shaft-coupler-light {
+  stroke: #d4ad69;
+  stroke-width: 2;
+  stroke-dasharray: 2 11;
+  opacity: .48;
+  animation: resistance-flow 2.2s linear infinite;
+}
+.game-shell:not(.motion-off) .machine-board.is-critical #machine-art {
+  animation: machine-vibration .14s linear infinite;
+}
+@keyframes resistance-flow { to { stroke-dashoffset: -52; } }
+@keyframes machine-vibration {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-.55px, .2px); }
+  50% { transform: translate(.4px, -.35px); }
+  75% { transform: translate(.3px, .25px); }
+}
