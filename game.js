@@ -2,9 +2,11 @@
   const canvas = document.querySelector("#flywheel");
   const shell = document.querySelector(".game-shell");
   const stage = document.querySelector("#screen-stage");
+  const machineSvg = document.querySelector("#machine-art");
+  const machineBoard = document.querySelector(".machine-board");
 
-  if (!(canvas instanceof HTMLCanvasElement) || !(shell instanceof HTMLElement) || !(stage instanceof HTMLElement)) {
-    throw new Error("Kinetic Tachometer requires its game canvas, shell, and screen stage.");
+  if (!(canvas instanceof HTMLCanvasElement) || !(shell instanceof HTMLElement) || !(stage instanceof HTMLElement) || !(machineSvg instanceof SVGSVGElement) || !(machineBoard instanceof HTMLElement)) {
+    throw new Error("Kinetic Tachometer requires its game canvas, shell, screen stage, and machine illustration.");
   }
 
   const context = canvas.getContext("2d");
@@ -13,6 +15,118 @@
   }
 
   const TAU = Math.PI * 2;
+
+  function gearPath(teeth, rootRadius, toothDepth) {
+    const points = [];
+    for (let i = 0; i < teeth * 4; i += 1) {
+      const phase = i % 4;
+      const radius = rootRadius + (phase === 1 || phase === 2 ? toothDepth : 0);
+      const angle = (i / (teeth * 4)) * TAU - Math.PI / 2;
+      points.push(`${Math.cos(angle) * radius} ${Math.sin(angle) * radius}`);
+    }
+    return `M${points.join(" L")}Z`;
+  }
+
+  function radialTicks(count, innerRadius, outerRadius) {
+    const paths = [];
+    for (let i = 0; i < count; i += 1) {
+      const angle = (i / count) * TAU - Math.PI / 2;
+      const inner = i % 6 === 0 ? innerRadius - 5 : innerRadius;
+      const x1 = Math.cos(angle) * inner;
+      const y1 = Math.sin(angle) * inner;
+      const x2 = Math.cos(angle) * outerRadius;
+      const y2 = Math.sin(angle) * outerRadius;
+      paths.push(`M${x1} ${y1}L${x2} ${y2}`);
+    }
+    return paths.join("");
+  }
+
+  function boltDetails(count, radius) {
+    return Array.from({ length: count }, (_, index) => {
+      const angle = (index / count) * TAU - Math.PI / 2;
+      const x = Math.cos(angle) * radius;
+      const y = Math.sin(angle) * radius;
+      return `<circle cx="${x}" cy="${y}" r="5" fill="#17202a" stroke="#d8ae5b" stroke-width="2"/><path d="M${x - 2} ${y}h4" stroke="#f4d18a" stroke-width="1"/>`;
+    }).join("");
+  }
+
+  function setRequiredSvg(selector, attribute, value) {
+    const element = machineSvg.querySelector(selector);
+    if (!(element instanceof SVGElement)) {
+      throw new Error(`Missing machine component: ${selector}`);
+    }
+    element.setAttribute(attribute, value);
+  }
+
+  function layoutMachine() {
+    const stacked = window.matchMedia("(max-width: 560px)").matches;
+    const layout = stacked
+      ? {
+          viewBox: "0 0 700 1000",
+          left: "translate(350 260)",
+          right: "translate(350 740)",
+          coupling: "translate(350 500)",
+          shaft: "M350 260V740",
+          shaftHighlight: "M354 260V740",
+          shaftCoupler: "M350 319V681",
+          shaftCouplerHighlight: "M354 319V681",
+          collarLeft: "translate(350 320)",
+          collarRight: "translate(350 680)",
+          rail: "M350 85V915",
+          sparks: [[350, 405], [350, 595], [305, 455], [395, 545]],
+        }
+      : {
+          viewBox: "0 0 1200 600",
+          left: "translate(350 300)",
+          right: "translate(850 300)",
+          coupling: "translate(600 300)",
+          shaft: "M350 300H850",
+          shaftHighlight: "M350 296H850",
+          shaftCoupler: "M409 300H791",
+          shaftCouplerHighlight: "M409 296H791",
+          collarLeft: "translate(410 300)",
+          collarRight: "translate(790 300)",
+          rail: "M176 300H1024",
+          sparks: [[600, 205], [600, 395], [565, 255], [635, 345]],
+        };
+
+    machineSvg.setAttribute("viewBox", layout.viewBox);
+    machineBoard.classList.toggle("is-stacked", stacked);
+    setRequiredSvg("#wheel-left", "transform", layout.left);
+    setRequiredSvg("#wheel-right", "transform", layout.right);
+    setRequiredSvg("#coupling-gear", "transform", layout.coupling);
+    setRequiredSvg("#machine-shaft", "d", layout.shaft);
+    setRequiredSvg("#machine-shaft-highlight", "d", layout.shaftHighlight);
+    setRequiredSvg("#machine-shaft-coupler", "d", layout.shaftCoupler);
+    setRequiredSvg("#machine-shaft-coupler-light", "d", layout.shaftCouplerHighlight);
+    setRequiredSvg("#shaft-collar-left", "transform", layout.collarLeft);
+    setRequiredSvg("#shaft-collar-right", "transform", layout.collarRight);
+    setRequiredSvg("#machine-rail", "d", layout.rail);
+    setRequiredSvg("#machine-rail-light", "d", layout.rail);
+    ["#wheel-teeth-left", "#wheel-teeth-right"].forEach((selector) => {
+      setRequiredSvg(selector, "d", gearPath(48, 164, 10));
+    });
+    setRequiredSvg("#coupling-teeth", "d", gearPath(24, 78, 9));
+    setRequiredSvg("#wheel-ticks-left", "d", radialTicks(72, 143, 157));
+    setRequiredSvg("#wheel-ticks-right", "d", radialTicks(72, 143, 157));
+    const leftBolts = machineSvg.querySelector("#wheel-bolts-left");
+    const rightBolts = machineSvg.querySelector("#wheel-bolts-right");
+    if (!leftBolts || !rightBolts) {
+      throw new Error("The flywheel fastener mounts are missing.");
+    }
+    leftBolts.innerHTML = boltDetails(16, 153);
+    rightBolts.innerHTML = boltDetails(16, 153);
+
+    ["#machine-spark-top", "#machine-spark-bottom", "#machine-spark-left", "#machine-spark-right"].forEach((selector, index) => {
+      const spark = machineSvg.querySelector(selector);
+      const [x, y] = layout.sparks[index];
+      if (!(spark instanceof SVGElement)) {
+        throw new Error(`Missing machine spark: ${selector}`);
+      }
+      spark.setAttribute("cx", String(x));
+      spark.setAttribute("cy", String(y));
+    });
+  }
 
   function drawGear(ctx, cx, cy, radius, teeth, toothDepth, color, lineWidth, rotation = 0) {
     ctx.beginPath();
@@ -222,7 +336,13 @@
 
   const resizeObserver = new ResizeObserver(drawFlywheel);
   resizeObserver.observe(canvas);
-  window.addEventListener("resize", drawFlywheel);
+  const machineResizeObserver = new ResizeObserver(layoutMachine);
+  machineResizeObserver.observe(machineBoard);
+  window.addEventListener("resize", () => {
+    drawFlywheel();
+    layoutMachine();
+  });
+  layoutMachine();
   drawFlywheel();
 
   const screens = Array.from(stage.querySelectorAll(".screen"));
@@ -233,6 +353,11 @@
     shell.classList.toggle("motion-off", !settings.motion);
     shell.classList.toggle("motion-user-enabled", settings.motion && reducedMotion);
     shell.classList.toggle("effects-off", !settings.particles);
+    if (settings.motion && document.querySelector("#screen-machine")?.classList.contains("is-active")) {
+      machineSvg.unpauseAnimations();
+    } else {
+      machineSvg.pauseAnimations();
+    }
     for (const [name, enabled] of Object.entries(settings)) {
       const toggle = stage.querySelector(`[data-setting="${name}"]`);
       if (!(toggle instanceof HTMLButtonElement)) continue;
@@ -254,6 +379,8 @@
       screen.setAttribute("aria-hidden", String(!active));
       screen.inert = !active;
     }
+    if (name === "machine" && settings.motion) machineSvg.unpauseAnimations();
+    else machineSvg.pauseAnimations();
 
     const heading = next.querySelector("h1, h2");
     if (heading instanceof HTMLElement) {

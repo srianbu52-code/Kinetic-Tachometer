@@ -114,8 +114,182 @@
                   <div><span>CHAMBER</span><strong>INDUCTION</strong></div>
                   <div><span>STATUS</span><strong class="spec-ready"><i></i> READY</strong></div>
                 </div>
-                <button class="text-action" type="button" data-screen="instructions">REVIEW OPERATING PROTOCOL <span aria-hidden="true">↗</span></button>
+                <div class="briefing-actions">
+                  <button class="briefing-launch" type="button" data-screen="machine"><span>ENTER CHAMBER</span><b aria-hidden="true">↗</b></button>
+                  <button class="text-action" type="button" data-screen="instructions">REVIEW OPERATING PROTOCOL <span aria-hidden="true">↗</span></button>
+                </div>
               </article>
+            </div>
+          </div>
+        </section>
+
+        <section class="screen screen--machine" id="screen-machine" aria-labelledby="machine-screen-title" aria-hidden="true">
+          <div class="machine-shell">
+            <header class="machine-topbar">
+              <button class="back-button" type="button" data-screen="briefing"><span aria-hidden="true">←</span> BRIEFING</button>
+              <div class="machine-title">
+                <span>SECTOR 01 <i></i> PRE-FLIGHT</span>
+                <h2 id="machine-screen-title">INDUCTION CHAMBER</h2>
+              </div>
+              <button class="close-button" type="button" data-action="home" aria-label="Exit to main menu">×</button>
+            </header>
+
+            <div class="machine-hud" aria-label="Reserved chamber telemetry">
+              <div class="machine-readout"><span>SECTOR</span><strong>01 <small>INDUCTION</small></strong></div>
+              <div class="machine-readout machine-readout--rpm"><span>TACHOMETER</span><strong>— — — <small>RPM</small></strong></div>
+              <div class="machine-readout"><span>CORE STATE</span><strong class="machine-standby"><i></i> STANDBY</strong></div>
+            </div>
+
+            <div class="machine-board">
+              <span class="machine-label machine-label--left">DRIVE A <b>PRIMARY FLYWHEEL</b></span>
+              <span class="machine-label machine-label--right">DRIVE B <b>SECONDARY FLYWHEEL</b></span>
+              <svg id="machine-art" viewBox="0 0 1200 600" role="img" aria-labelledby="machine-art-title machine-art-description">
+                <title id="machine-art-title">Induction chamber twin-flywheel assembly</title>
+                <desc id="machine-art-description">Two rotating brass flywheels turn around blue and violet energy cores, linked by a central gear and drive shaft, with a working crank arm.</desc>
+                <defs>
+                  <linearGradient id="machine-brass" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#ffe2a0"/>
+                    <stop offset=".24" stop-color="#e4b75f"/>
+                    <stop offset=".55" stop-color="#805b2b"/>
+                    <stop offset=".78" stop-color="#f0c975"/>
+                    <stop offset="1" stop-color="#8d632f"/>
+                  </linearGradient>
+                  <linearGradient id="machine-brass-dark" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#483923"/>
+                    <stop offset=".5" stop-color="#171a1d"/>
+                    <stop offset="1" stop-color="#31271b"/>
+                  </linearGradient>
+                  <linearGradient id="machine-shaft-metal" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#d8b36c"/>
+                    <stop offset=".28" stop-color="#394252"/>
+                    <stop offset=".55" stop-color="#151d2b"/>
+                    <stop offset=".78" stop-color="#b58a4d"/>
+                    <stop offset="1" stop-color="#45351f"/>
+                  </linearGradient>
+                  <radialGradient id="machine-core-blue" cx=".35" cy=".28" r=".75">
+                    <stop offset="0" stop-color="#d8fbff"/>
+                    <stop offset=".16" stop-color="#77eaff"/>
+                    <stop offset=".42" stop-color="#20b9f4"/>
+                    <stop offset=".72" stop-color="#195992"/>
+                    <stop offset="1" stop-color="#101b2c"/>
+                  </radialGradient>
+                  <radialGradient id="machine-core-violet" cx=".35" cy=".28" r=".75">
+                    <stop offset="0" stop-color="#f0e2ff"/>
+                    <stop offset=".16" stop-color="#d1a5ff"/>
+                    <stop offset=".42" stop-color="#9d5fff"/>
+                    <stop offset=".72" stop-color="#593b9c"/>
+                    <stop offset="1" stop-color="#15182d"/>
+                  </radialGradient>
+                  <radialGradient id="machine-idler-core" cx=".35" cy=".3" r=".8">
+                    <stop offset="0" stop-color="#fff0c1"/>
+                    <stop offset=".2" stop-color="#e3b661"/>
+                    <stop offset=".68" stop-color="#755531"/>
+                    <stop offset="1" stop-color="#171a20"/>
+                  </radialGradient>
+                </defs>
+
+                <g class="machine-frame">
+                  <path id="machine-rail" d="M176 300 H1024" fill="none" stroke="#273242" stroke-width="2"/>
+                  <path id="machine-rail-light" d="M176 300 H1024" fill="none" stroke="url(#machine-brass)" stroke-width="5" opacity=".22"/>
+                </g>
+                <path id="machine-shaft" d="M350 300 H850" fill="none" stroke="url(#machine-shaft-metal)" stroke-width="24" stroke-linecap="round"/>
+                <path id="machine-shaft-highlight" d="M350 296 H850" fill="none" stroke="#7ee5ff" stroke-width="2" stroke-linecap="round" opacity=".35"/>
+
+                <g id="wheel-left" transform="translate(350 300)">
+                  <g class="machine-rotor">
+                    <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="36s" repeatCount="indefinite"/>
+                    <path id="wheel-teeth-left" class="machine-gear-tooth" fill="url(#machine-brass-dark)" stroke="url(#machine-brass)" stroke-width="3"/>
+                    <circle r="164" fill="none" stroke="url(#machine-brass)" stroke-width="3"/>
+                    <circle r="153" fill="none" stroke="#9e793d" stroke-width="1.5" opacity=".72"/>
+                    <circle r="143" fill="none" stroke="#607080" stroke-width="2"/>
+                    <path id="wheel-ticks-left" fill="none" stroke="#e2be78" stroke-width="2" opacity=".8"/>
+                    <path d="M0 -126 V-53 M0 53 V126 M-126 0 H-53 M53 0 H126 M-89 -89 -38 -38 M38 38 89 89 M89 -89 38 -38 M-38 38 -89 89" fill="none" stroke="#171e28" stroke-width="21" stroke-linecap="round"/>
+                    <path d="M0 -126 V-53 M0 53 V126 M-126 0 H-53 M53 0 H126 M-89 -89 -38 -38 M38 38 89 89 M89 -89 38 -38 M-38 38 -89 89" fill="none" stroke="url(#machine-brass)" stroke-width="12" stroke-linecap="round"/>
+                    <circle r="130" fill="none" stroke="#e0b65f" stroke-width="2" opacity=".72"/>
+                    <circle r="118" fill="none" stroke="#61798c" stroke-width="1" stroke-dasharray="2 7" opacity=".72"/>
+                    <g id="wheel-bolts-left"></g>
+                    <circle r="98" fill="none" stroke="#d7a94f" stroke-width="2" opacity=".68"/>
+                  </g>
+                  <g id="hub-left">
+                    <circle r="59" fill="#121a25" stroke="url(#machine-brass)" stroke-width="5"/>
+                    <circle r="49" fill="none" stroke="#9f7c43" stroke-width="2"/>
+                    <circle r="42" fill="none" stroke="#47768e" stroke-width="1.5" stroke-dasharray="3 5"/>
+                    <circle class="machine-core-aura" r="36" fill="#37cfff" opacity=".18"/>
+                    <g class="core-pulse"><circle r="29" fill="url(#machine-core-blue)"/></g>
+                    <circle r="33" fill="none" stroke="#8cecff" stroke-width="2" opacity=".8"/>
+                    <circle r="17" fill="none" stroke="#d3faff" stroke-width="1.5" opacity=".8"/>
+                    <circle r="4" fill="#eaffff"/>
+                  </g>
+                </g>
+
+                <g id="wheel-right" transform="translate(850 300)">
+                  <g class="machine-rotor">
+                    <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="36s" repeatCount="indefinite"/>
+                    <path id="wheel-teeth-right" class="machine-gear-tooth" fill="url(#machine-brass-dark)" stroke="url(#machine-brass)" stroke-width="3"/>
+                    <circle r="164" fill="none" stroke="url(#machine-brass)" stroke-width="3"/>
+                    <circle r="153" fill="none" stroke="#9e793d" stroke-width="1.5" opacity=".72"/>
+                    <circle r="143" fill="none" stroke="#607080" stroke-width="2"/>
+                    <path id="wheel-ticks-right" fill="none" stroke="#e2be78" stroke-width="2" opacity=".8"/>
+                    <path d="M0 -126 V-53 M0 53 V126 M-126 0 H-53 M53 0 H126 M-89 -89 -38 -38 M38 38 89 89 M89 -89 38 -38 M-38 38 -89 89" fill="none" stroke="#171e28" stroke-width="21" stroke-linecap="round"/>
+                    <path d="M0 -126 V-53 M0 53 V126 M-126 0 H-53 M53 0 H126 M-89 -89 -38 -38 M38 38 89 89 M89 -89 38 -38 M-38 38 -89 89" fill="none" stroke="url(#machine-brass)" stroke-width="12" stroke-linecap="round"/>
+                    <circle r="130" fill="none" stroke="#e0b65f" stroke-width="2" opacity=".72"/>
+                    <circle r="118" fill="none" stroke="#61798c" stroke-width="1" stroke-dasharray="2 7" opacity=".72"/>
+                    <g id="wheel-bolts-right"></g>
+                    <circle r="98" fill="none" stroke="#d7a94f" stroke-width="2" opacity=".68"/>
+                    <g class="crank-arm">
+                      <path d="M91 -92 155 -150" fill="none" stroke="#111923" stroke-width="22" stroke-linecap="round"/>
+                      <path d="M91 -92 155 -150" fill="none" stroke="url(#machine-brass)" stroke-width="12" stroke-linecap="round"/>
+                      <circle cx="91" cy="-92" r="16" fill="url(#machine-brass-dark)" stroke="url(#machine-brass)" stroke-width="5"/>
+                      <circle cx="91" cy="-92" r="5" fill="#f3d28b"/>
+                      <path d="M153 -156 169 -172" fill="none" stroke="#111923" stroke-width="20" stroke-linecap="round"/>
+                      <path d="M153 -156 169 -172" fill="none" stroke="url(#machine-shaft-metal)" stroke-width="12" stroke-linecap="round"/>
+                      <circle cx="169" cy="-172" r="12" fill="#253242" stroke="url(#machine-brass)" stroke-width="4"/>
+                      <circle cx="169" cy="-172" r="4" fill="#65ddff"/>
+                    </g>
+                  </g>
+                  <g id="hub-right">
+                    <circle r="59" fill="#121a25" stroke="url(#machine-brass)" stroke-width="5"/>
+                    <circle r="49" fill="none" stroke="#9f7c43" stroke-width="2"/>
+                    <circle r="42" fill="none" stroke="#7952b5" stroke-width="1.5" stroke-dasharray="3 5"/>
+                    <circle class="machine-core-aura machine-core-aura--violet" r="36" fill="#a166ff" opacity=".2"/>
+                    <g class="core-pulse core-pulse--slow"><circle r="29" fill="url(#machine-core-violet)"/></g>
+                    <circle r="33" fill="none" stroke="#d6b3ff" stroke-width="2" opacity=".8"/>
+                    <circle r="17" fill="none" stroke="#f3eaff" stroke-width="1.5" opacity=".8"/>
+                    <circle r="4" fill="#fffaff"/>
+                  </g>
+                </g>
+
+                <path id="machine-shaft-coupler" d="M409 300H791" fill="none" stroke="url(#machine-shaft-metal)" stroke-width="18" stroke-linecap="round"/>
+                <path id="machine-shaft-coupler-light" d="M409 296H791" fill="none" stroke="#a1efff" stroke-width="4" stroke-linecap="round" opacity=".9"/>
+                <g id="shaft-collar-left" transform="translate(410 300)">
+                  <circle r="12" fill="#19222e" stroke="url(#machine-brass)" stroke-width="3"/>
+                  <circle r="5" fill="#2c3b4b" stroke="#72dcf6" stroke-width="1.5"/>
+                </g>
+                <g id="shaft-collar-right" transform="translate(790 300)">
+                  <circle r="12" fill="#19222e" stroke="url(#machine-brass)" stroke-width="3"/>
+                  <circle r="5" fill="#2c3b4b" stroke="#c298ff" stroke-width="1.5"/>
+                </g>
+
+                <g id="coupling-gear" transform="translate(600 300)">
+                  <g class="idler-rotor">
+                    <animateTransform attributeName="transform" type="rotate" from="0" to="-360" dur="18s" repeatCount="indefinite"/>
+                    <path id="coupling-teeth" class="machine-gear-tooth" fill="url(#machine-brass-dark)" stroke="url(#machine-brass)" stroke-width="3"/>
+                    <circle r="78" fill="none" stroke="url(#machine-brass)" stroke-width="3"/>
+                    <circle r="51" fill="none" stroke="#c49a52" stroke-width="2"/>
+                    <path d="M0 -45 V-18 M0 18 V45 M-45 0 H-18 M18 0 H45 M-32 -32 -13 -13 M13 13 32 32 M32 -32 13 -13 M-13 13 -32 32" fill="none" stroke="url(#machine-brass)" stroke-width="8" stroke-linecap="round"/>
+                  </g>
+                  <circle r="17" fill="url(#machine-idler-core)" stroke="#ffdda0" stroke-width="2"/>
+                  <circle r="6" fill="#ecfaff" opacity=".9"/>
+                </g>
+
+                <g class="machine-sparks" aria-hidden="true">
+                  <circle id="machine-spark-top" class="machine-spark machine-spark--blue" cx="600" cy="205" r="3"/>
+                  <circle id="machine-spark-bottom" class="machine-spark machine-spark--gold" cx="600" cy="395" r="2.5"/>
+                  <circle id="machine-spark-left" class="machine-spark machine-spark--violet" cx="565" cy="255" r="2"/>
+                  <circle id="machine-spark-right" class="machine-spark machine-spark--blue" cx="635" cy="345" r="2.5"/>
+                </g>
+              </svg>
+              <div class="machine-board-caption"><span></span> DRIVE TRAIN // LINKAGE PREVIEW <span></span></div>
             </div>
           </div>
         </section>
