@@ -1,11 +1,10 @@
 (() => {
   const canvas = document.querySelector("#flywheel");
   const shell = document.querySelector(".game-shell");
-  const pauseButton = document.querySelector(".pause-button");
-  const pauseText = document.querySelector(".pause-text");
+  const stage = document.querySelector("#screen-stage");
 
-  if (!(canvas instanceof HTMLCanvasElement) || !(shell instanceof HTMLElement)) {
-    throw new Error("Kinetic Tachometer requires its game canvas and shell.");
+  if (!(canvas instanceof HTMLCanvasElement) || !(shell instanceof HTMLElement) || !(stage instanceof HTMLElement)) {
+    throw new Error("Kinetic Tachometer requires its game canvas, shell, and screen stage.");
   }
 
   const context = canvas.getContext("2d");
@@ -226,12 +225,89 @@
   window.addEventListener("resize", drawFlywheel);
   drawFlywheel();
 
-  if (pauseButton instanceof HTMLButtonElement) {
-    pauseButton.addEventListener("click", () => {
-      const paused = pauseButton.getAttribute("aria-pressed") !== "true";
-      pauseButton.setAttribute("aria-pressed", String(paused));
-      shell.classList.toggle("is-paused", paused);
-      if (pauseText) pauseText.textContent = paused ? "RESUME" : "PAUSE";
-    });
+  const screens = Array.from(stage.querySelectorAll(".screen"));
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const settings = { motion: !reducedMotion, particles: true };
+
+  function applySettings() {
+    shell.classList.toggle("motion-off", !settings.motion);
+    shell.classList.toggle("motion-user-enabled", settings.motion && reducedMotion);
+    shell.classList.toggle("effects-off", !settings.particles);
+    for (const [name, enabled] of Object.entries(settings)) {
+      const toggle = stage.querySelector(`[data-setting="${name}"]`);
+      if (!(toggle instanceof HTMLButtonElement)) continue;
+      toggle.setAttribute("aria-pressed", String(enabled));
+      const value = toggle.querySelector("b");
+      if (value) value.textContent = enabled ? "ON" : "OFF";
+    }
+  }
+
+  function showScreen(name) {
+    const next = document.querySelector(`#screen-${name}`);
+    if (!(next instanceof HTMLElement) || !screens.includes(next)) {
+      throw new Error(`Unknown Kinetic Tachometer screen: ${name}`);
+    }
+
+    for (const screen of screens) {
+      const active = screen === next;
+      screen.classList.toggle("is-active", active);
+      screen.setAttribute("aria-hidden", String(!active));
+      screen.inert = !active;
+    }
+
+    const heading = next.querySelector("h1, h2");
+    if (heading instanceof HTMLElement) {
+      heading.setAttribute("tabindex", "-1");
+      heading.focus({ preventScroll: true });
+    }
+  }
+
+  function returnToMenu() {
+    showScreen("menu");
+  }
+
+  stage.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const control = event.target.closest("[data-screen], [data-action], [data-setting]");
+    if (!(control instanceof HTMLButtonElement)) return;
+
+    const screenName = control.dataset.screen;
+    if (screenName) {
+      showScreen(screenName);
+      return;
+    }
+
+    if (control.dataset.action === "home") {
+      returnToMenu();
+      return;
+    }
+
+    const settingName = control.dataset.setting;
+    if (settingName === "motion" || settingName === "particles") {
+      settings[settingName] = !settings[settingName];
+      control.setAttribute("aria-pressed", String(settings[settingName]));
+      const value = control.querySelector("b");
+      if (value) value.textContent = settings[settingName] ? "ON" : "OFF";
+      applySettings();
+
+      const status = stage.querySelector(".settings-note");
+      if (status) status.textContent = `${settingName === "motion" ? "FLYWHEEL MOTION" : "ENERGY PARTICLES"} ${settings[settingName] ? "ENABLED" : "DISABLED"}.`;
+    }
+  });
+
+  document.querySelector(".landing-header .brand")?.addEventListener("click", (event) => {
+    event.preventDefault();
+    returnToMenu();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !document.querySelector("#screen-menu")?.classList.contains("is-active")) {
+      returnToMenu();
+    }
+  });
+
+  applySettings();
+  for (const screen of screens) {
+    screen.inert = !screen.classList.contains("is-active");
   }
 })();

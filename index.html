@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#090d14">
-    <meta name="description" content="Kinetic Tachometer — an industrial energy game interface.">
+    <meta name="description" content="Enter the Kinetic Tachometer, a mechanical energy game.">
     <title>Kinetic Tachometer</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,12 +13,26 @@
     <script src="game.js" defer></script>
   </head>
   <body>
-    <main class="game-shell">
+    <main class="game-shell landing-shell">
       <div class="ambient ambient--blue" aria-hidden="true"></div>
       <div class="ambient ambient--violet" aria-hidden="true"></div>
+      <div class="particle-field" aria-hidden="true">
+        <i style="--x: 8%; --y: 20%; --delay: -2s; --duration: 7s"></i>
+        <i style="--x: 17%; --y: 72%; --delay: -5s; --duration: 9s"></i>
+        <i style="--x: 30%; --y: 38%; --delay: -1s; --duration: 8s"></i>
+        <i style="--x: 43%; --y: 16%; --delay: -6s; --duration: 10s"></i>
+        <i style="--x: 58%; --y: 80%; --delay: -3s; --duration: 7.5s"></i>
+        <i style="--x: 73%; --y: 24%; --delay: -7s; --duration: 9s"></i>
+        <i style="--x: 87%; --y: 66%; --delay: -4s; --duration: 8.5s"></i>
+        <i style="--x: 94%; --y: 34%; --delay: -2.5s; --duration: 7s"></i>
+        <i style="--x: 65%; --y: 48%; --delay: -8s; --duration: 11s"></i>
+        <i style="--x: 23%; --y: 12%; --delay: -4s; --duration: 8s"></i>
+        <i style="--x: 4%; --y: 88%; --delay: -6s; --duration: 10s"></i>
+        <i style="--x: 81%; --y: 8%; --delay: -1.5s; --duration: 8.5s"></i>
+      </div>
 
-      <header class="topbar">
-        <a class="brand" href="#" aria-label="Kinetic Tachometer home">
+      <header class="landing-header">
+        <a class="brand" href="#" data-action="home" aria-label="Kinetic Tachometer main menu">
           <span class="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 42 42" role="presentation">
               <path d="M21 3.5 25 8l6-.7 2.2 5.6 5.2 3.1-1.6 5.8 1.6 5.8-5.2 3.1-2.2 5.6-6-.7-4 4.5-4-4.5-6 .7-2.2-5.6-5.2-3.1 1.6-5.8-1.6-5.8 5.2-3.1 2.2-5.6 6 .7z"/>
@@ -28,78 +42,186 @@
           </span>
           <span class="brand-name"><span>KINETIC</span><strong>TACHOMETER</strong></span>
         </a>
-
-        <div class="topbar-status"><span class="status-dot"></span> REACTOR ONLINE</div>
-
-        <section class="hud" aria-label="Game status">
-          <div class="hud-stat">
-            <span class="hud-label">SECTOR</span>
-            <strong class="hud-value hud-value--gold">01</strong>
-          </div>
-          <div class="hud-stat">
-            <span class="hud-label">SCORE</span>
-            <strong class="hud-value">000<span class="hud-dim">000</span></strong>
-          </div>
-          <div class="hud-stat hud-stat--timer">
-            <span class="hud-label">RUN TIME</span>
-            <strong class="hud-value hud-value--blue">00<span class="hud-colon">:</span>00</strong>
-          </div>
-          <button class="pause-button" type="button" aria-pressed="false">
-            <span class="pause-icon" aria-hidden="true"><i></i><i></i></span>
-            <span class="pause-text">PAUSE</span>
-          </button>
-        </section>
+        <div class="landing-status"><i></i> REACTOR ONLINE</div>
+        <div class="header-build">FIELD TEST <span>01</span></div>
       </header>
 
-      <section class="playfield" aria-label="Kinetic Tachometer flywheel chamber">
-        <div class="chamber-frame">
-          <div class="chamber-corner chamber-corner--tl"></div>
-          <div class="chamber-corner chamber-corner--tr"></div>
-          <div class="chamber-corner chamber-corner--bl"></div>
-          <div class="chamber-corner chamber-corner--br"></div>
-          <div class="chamber-grid" aria-hidden="true"></div>
-
-          <div class="chamber-heading">
-            <span class="eyebrow"><span class="eyebrow-line"></span> INDUCTION CHAMBER <span class="eyebrow-line"></span></span>
-            <span class="chamber-subtitle">FLYWHEEL ASSEMBLY <b>·</b> MK. IV</span>
+      <div class="screen-stage" id="screen-stage">
+        <section class="screen screen--menu is-active" id="screen-menu" aria-labelledby="landing-title" aria-hidden="false">
+          <div class="hero-art" aria-hidden="true">
+            <div class="hero-orbit hero-orbit--one"></div>
+            <div class="hero-orbit hero-orbit--two"></div>
+            <div class="hero-wheel"><canvas id="flywheel" aria-label="Animated brass flywheel with blue and violet energy"></canvas></div>
+            <div class="hero-energy hero-energy--one"></div>
+            <div class="hero-energy hero-energy--two"></div>
+            <span class="art-label art-label--top">KINETIC DRIVE <b>MK. IV</b></span>
+            <span class="art-label art-label--bottom">CORE <b>STABLE</b></span>
           </div>
 
-          <div class="side-readout side-readout--left" aria-hidden="true">
-            <span class="readout-label">CORE TEMP</span>
-            <strong>284<span>°</span></strong>
-            <span class="readout-unit">KELVIN</span>
-            <span class="readout-meter"><i></i></span>
-          </div>
-          <div class="side-readout side-readout--right" aria-hidden="true">
-            <span class="readout-label">FIELD</span>
-            <strong class="field-value">STABLE</strong>
-            <span class="readout-unit">MAGNETIC LOCK</span>
-            <span class="field-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <div class="hero-copy">
+            <div class="hero-kicker"><span class="status-dot"></span> INDUSTRIAL ENERGY PROTOCOL <span class="kicker-rule"></span></div>
+            <h1 class="hero-title" id="landing-title"><span>KINETIC</span><strong>TACHOMETER</strong></h1>
+            <p class="hero-tagline">PRECISION IN MOTION.<br><span>POWER WITHOUT LIMITS.</span></p>
+            <p class="hero-description">A mechanical energy experiment.<br>Ignite the core. Master the momentum.</p>
+
+            <nav class="main-menu" aria-label="Main menu">
+              <button class="menu-button menu-button--play" type="button" data-screen="briefing">
+                <span class="menu-button-icon" aria-hidden="true">▶</span>
+                <span>PLAY</span>
+                <span class="menu-button-arrow" aria-hidden="true">↗</span>
+              </button>
+              <button class="menu-button" type="button" data-screen="instructions">
+                <span class="menu-button-index">01</span><span>HOW TO PLAY</span><span class="menu-button-arrow" aria-hidden="true">↗</span>
+              </button>
+              <button class="menu-button" type="button" data-screen="levels">
+                <span class="menu-button-index">02</span><span>LEVEL SELECT</span><span class="menu-button-arrow" aria-hidden="true">↗</span>
+              </button>
+              <button class="menu-button" type="button" data-screen="settings">
+                <span class="menu-button-index">03</span><span>SETTINGS</span><span class="menu-button-arrow" aria-hidden="true">↗</span>
+              </button>
+            </nav>
+            <div class="menu-footnote"><span class="footnote-line"></span> SECTOR 01 IS READY FOR INITIALIZATION</div>
           </div>
 
-          <div class="flywheel-wrap">
-            <canvas id="flywheel" aria-label="Decorative brass flywheel surrounded by electric energy"></canvas>
-            <div class="core-caption" aria-hidden="true">
-              <span class="core-caption-line"></span>
-              <span>ENERGY CORE</span>
-              <span class="core-caption-line"></span>
+          <div class="hero-side-code" aria-hidden="true"><span>KT</span> / 001 <i></i> 7F3A</div>
+        </section>
+
+        <section class="screen screen--panel" id="screen-briefing" aria-labelledby="briefing-title" aria-hidden="true">
+          <div class="panel-shell">
+            <header class="panel-header">
+              <button class="back-button" type="button" data-action="home"><span aria-hidden="true">←</span> MAIN MENU</button>
+              <div class="panel-heading">
+                <span class="panel-kicker">MISSION BRIEFING <i></i> SECTOR 01</span>
+                <h2 id="briefing-title">THE FIRST IGNITION</h2>
+              </div>
+              <button class="close-button" type="button" data-action="home" aria-label="Close briefing">×</button>
+            </header>
+            <div class="briefing-content">
+              <div class="briefing-visual" aria-hidden="true">
+                <div class="briefing-orbit"></div>
+                <div class="briefing-core"><span></span></div>
+                <span class="briefing-crosshair briefing-crosshair--one"></span>
+                <span class="briefing-crosshair briefing-crosshair--two"></span>
+                <span class="briefing-visual-label">CORE // 01</span>
+              </div>
+              <article class="briefing-copy">
+                <span class="eyebrow-label"><i></i> FIRST LIGHT INITIATIVE</span>
+                <h3>Bring the chamber<br><em>back to life.</em></h3>
+                <p>The induction chamber is standing by. Sector 01 is your first step into a world of brass machinery and untamed energy.</p>
+                <p>Review the operating protocol, then prepare to awaken the kinetic core.</p>
+                <div class="briefing-specs">
+                  <div><span>SECTOR</span><strong>01 <small>/ 04</small></strong></div>
+                  <div><span>CHAMBER</span><strong>INDUCTION</strong></div>
+                  <div><span>STATUS</span><strong class="spec-ready"><i></i> READY</strong></div>
+                </div>
+                <button class="text-action" type="button" data-screen="instructions">REVIEW OPERATING PROTOCOL <span aria-hidden="true">↗</span></button>
+              </article>
             </div>
           </div>
+        </section>
 
-          <div class="chamber-footer">
-            <span><i class="tiny-led"></i> SYSTEMS NOMINAL</span>
-            <span class="footer-divider"></span>
-            <span>DRIVE ARRAY <b>04 / 04</b></span>
+        <section class="screen screen--panel" id="screen-instructions" aria-labelledby="instructions-title" aria-hidden="true">
+          <div class="panel-shell">
+            <header class="panel-header">
+              <button class="back-button" type="button" data-action="home"><span aria-hidden="true">←</span> MAIN MENU</button>
+              <div class="panel-heading">
+                <span class="panel-kicker">FIELD MANUAL <i></i> OPERATOR TRAINING</span>
+                <h2 id="instructions-title">HOW TO PLAY</h2>
+              </div>
+              <button class="close-button" type="button" data-action="home" aria-label="Close instructions">×</button>
+            </header>
+            <div class="instructions-content">
+              <p class="panel-intro">YOUR FIRST RUN, IN THREE STEPS.</p>
+              <div class="instruction-grid">
+                <article class="instruction-card">
+                  <span class="instruction-number">01</span><span class="instruction-glyph" aria-hidden="true">⌖</span>
+                  <h3>SELECT A SECTOR</h3><p>Choose an available sector from the level selector. Sector 01 is ready for its first operator.</p>
+                </article>
+                <article class="instruction-card">
+                  <span class="instruction-number">02</span><span class="instruction-glyph" aria-hidden="true">⚙</span>
+                  <h3>STUDY THE BRIEFING</h3><p>Review the chamber status and mission notes before entering the induction bay.</p>
+                </article>
+                <article class="instruction-card">
+                  <span class="instruction-number">03</span><span class="instruction-glyph instruction-glyph--energy" aria-hidden="true">ϟ</span>
+                  <h3>AWAKEN THE CORE</h3><p>Follow the on-screen controls once a sector is commissioned. Operator controls are introduced in the next stage.</p>
+                </article>
+              </div>
+              <div class="manual-note"><span class="status-dot"></span> TRAINING RECORD // CHAMBER CONTROLS NOT YET COMMISSIONED</div>
+            </div>
           </div>
-          <span class="chamber-coordinate chamber-coordinate--left" aria-hidden="true">X 04.27 <b>/</b> Y 11.08</span>
-          <span class="chamber-coordinate chamber-coordinate--right" aria-hidden="true">KT—001 <b>•</b> 7F3A</span>
-        </div>
-      </section>
+        </section>
 
-      <footer class="bottom-bar">
-        <div class="bottom-brand"><span class="bottom-brand-glyph">✳</span> A MECHANICAL ENERGY EXPERIMENT</div>
-        <div class="power-status"><span class="power-icon" aria-hidden="true"></span><span>POWER</span><strong>STANDBY</strong></div>
-        <div class="bottom-version">BUILD <span>0.1.0</span><i></i> PROTOTYPE</div>
+        <section class="screen screen--panel" id="screen-levels" aria-labelledby="levels-title" aria-hidden="true">
+          <div class="panel-shell">
+            <header class="panel-header">
+              <button class="back-button" type="button" data-action="home"><span aria-hidden="true">←</span> MAIN MENU</button>
+              <div class="panel-heading">
+                <span class="panel-kicker">CHAMBER DIRECTORY <i></i> 01 AVAILABLE</span>
+                <h2 id="levels-title">SELECT A SECTOR</h2>
+              </div>
+              <button class="close-button" type="button" data-action="home" aria-label="Close level select">×</button>
+            </header>
+            <div class="level-grid">
+              <article class="level-card level-card--available">
+                <div class="level-card-top"><span class="level-number">01</span><span class="level-status"><i></i> AVAILABLE</span></div>
+                <div class="level-emblem" aria-hidden="true"><span>✳</span></div>
+                <h3>INDUCTION</h3><p>The first ignition. Establish a connection with the kinetic core.</p>
+                <button class="level-open" type="button" data-screen="briefing">OPEN BRIEFING <span aria-hidden="true">→</span></button>
+              </article>
+              <article class="level-card level-card--locked" aria-label="Sector 02, locked">
+                <div class="level-card-top"><span class="level-number">02</span><span class="level-status">SEALED</span></div>
+                <div class="level-emblem" aria-hidden="true"><span>⌑</span></div>
+                <h3>THE FOUNDRY</h3><p>Chamber sealed. Complete the first ignition to proceed.</p>
+                <div class="level-lock"><span aria-hidden="true">▣</span> LOCKED</div>
+              </article>
+              <article class="level-card level-card--locked" aria-label="Sector 03, locked">
+                <div class="level-card-top"><span class="level-number">03</span><span class="level-status">SEALED</span></div>
+                <div class="level-emblem" aria-hidden="true"><span>⌑</span></div>
+                <h3>VIOLET ENGINE</h3><p>Chamber sealed. Complete the first ignition to proceed.</p>
+                <div class="level-lock"><span aria-hidden="true">▣</span> LOCKED</div>
+              </article>
+              <article class="level-card level-card--locked" aria-label="Sector 04, locked">
+                <div class="level-card-top"><span class="level-number">04</span><span class="level-status">SEALED</span></div>
+                <div class="level-emblem" aria-hidden="true"><span>⌑</span></div>
+                <h3>THE SINGULARITY</h3><p>Chamber sealed. Complete the first ignition to proceed.</p>
+                <div class="level-lock"><span aria-hidden="true">▣</span> LOCKED</div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section class="screen screen--panel" id="screen-settings" aria-labelledby="settings-title" aria-hidden="true">
+          <div class="panel-shell">
+            <header class="panel-header">
+              <button class="back-button" type="button" data-action="home"><span aria-hidden="true">←</span> MAIN MENU</button>
+              <div class="panel-heading">
+                <span class="panel-kicker">OPERATOR CONSOLE <i></i> DISPLAY & MOTION</span>
+                <h2 id="settings-title">SETTINGS</h2>
+              </div>
+              <button class="close-button" type="button" data-action="home" aria-label="Close settings">×</button>
+            </header>
+            <div class="settings-content">
+              <p class="panel-intro">TUNE THE CHAMBER DISPLAY TO YOUR PREFERENCE.</p>
+              <div class="settings-list">
+                <div class="setting-row">
+                  <div><h3>FLYWHEEL MOTION</h3><p>Animate the decorative drive assembly.</p></div>
+                  <button class="setting-toggle" type="button" data-setting="motion" aria-pressed="true" aria-label="Flywheel motion"><span></span><b>ON</b></button>
+                </div>
+                <div class="setting-row">
+                  <div><h3>ENERGY PARTICLES</h3><p>Show ambient sparks and chamber particles.</p></div>
+                  <button class="setting-toggle" type="button" data-setting="particles" aria-pressed="true" aria-label="Energy particles"><span></span><b>ON</b></button>
+                </div>
+              </div>
+              <p class="settings-note" role="status">DISPLAY SETTINGS APPLY IMMEDIATELY.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <footer class="landing-footer">
+        <div class="footer-caption"><span class="footer-sigil" aria-hidden="true">✳</span> A MECHANICAL ENERGY EXPERIMENT</div>
+        <div class="footer-core"><i></i> CORE <strong>STANDBY</strong></div>
+        <div class="footer-version">BUILD <span>0.1.0</span><b></b> PROTOTYPE</div>
       </footer>
     </main>
   </body>
