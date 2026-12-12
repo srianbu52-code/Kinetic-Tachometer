@@ -118,7 +118,7 @@
                   <div><span>CONDITIONS</span><strong class="spec-ready" id="briefing-condition"><i></i> TRAINING</strong></div>
                 </div>
                 <div class="briefing-actions">
-                  <button class="briefing-launch" id="briefing-launch" type="button" data-action="begin-level-one"><span>BEGIN LEVEL 01</span><b aria-hidden="true">↗</b></button>
+                  <button class="briefing-launch" id="briefing-launch" type="button" data-action="begin-level-one" aria-describedby="briefing-objective briefing-conditions"><span>BEGIN LEVEL 01</span><b aria-hidden="true">↗</b></button>
                   <button class="text-action" type="button" data-screen="instructions">REVIEW OPERATING PROTOCOL <span aria-hidden="true">↗</span></button>
                 </div>
               </article>
@@ -135,6 +135,7 @@
                 <h2 id="machine-screen-title">THE FIRST ROTATION</h2>
               </div>
               <div class="machine-topbar-actions">
+                <button class="machine-guide" type="button" data-action="open-game-guide" aria-label="Open gameplay guide">HELP</button>
                 <button class="machine-pause" id="machine-pause" type="button" data-action="pause" aria-keyshortcuts="P" aria-pressed="false">PAUSE</button>
                 <button class="close-button" type="button" data-action="home" aria-label="Exit to main menu">×</button>
               </div>
@@ -491,6 +492,7 @@
                   <span class="tutorial-step-index" id="tutorial-step-index">STEP 1 / 4</span>
                   <span class="tutorial-step-name" id="tutorial-step-name">UNDERSTAND THE MACHINE</span>
                   <button class="tutorial-next" id="tutorial-next" type="button" data-action="tutorial-next">CONTINUE <span aria-hidden="true">→</span></button>
+                  <button class="tutorial-skip" id="tutorial-skip" type="button" data-action="tutorial-skip">SKIP</button>
                 </div>
                 <div class="survival-hud" id="survival-hud" hidden>
                   <span class="survival-label">SAFE HOLD</span>
@@ -537,7 +539,8 @@
         <section class="screen screen--panel" id="screen-instructions" aria-labelledby="instructions-title" aria-hidden="true">
           <div class="panel-shell">
             <header class="panel-header">
-              <button class="back-button" type="button" data-action="home"><span aria-hidden="true">←</span> MAIN MENU</button>
+              <button class="back-button" id="instructions-home" type="button" data-action="home"><span aria-hidden="true">←</span> MAIN MENU</button>
+              <button class="back-button" id="instructions-return" type="button" data-action="return-to-game" hidden><span aria-hidden="true">←</span> BACK TO LEVEL</button>
               <div class="panel-heading">
                 <span class="panel-kicker">FIELD MANUAL <i></i> OPERATOR TRAINING</span>
                 <h2 id="instructions-title">HOW TO PLAY</h2>
@@ -557,7 +560,11 @@
                 </article>
                 <article class="instruction-card">
                   <span class="instruction-number">03</span><span class="instruction-glyph instruction-glyph--energy" aria-hidden="true">ϟ</span>
-                  <h3>OPERATE THE CRANK</h3><p>A adds torque to Drive A and the shared gears transfer momentum through the active flywheels. Once the rotors approach their green bands, S engages an eight-second stabilizer to synchronize and hold their RPM; use A again to drive out of a lull. D applies controlled braking above a wheel's safe limit. Watch the wind warnings and avoid the 420 RPM redline. Level 3 adds Flywheel C, unstable wind traps, and fixed downward gravity. Level 4 rotates gravity clockwise after every five valid crank actions; follow the direction and counter, and heed the shift and RPM warnings. In the final Kinetic Core, pressure rises and synchronization weakens with each storm cycle. Use the PAUSE button or P to stop the physics and survival timer; resume with the on-screen button or P.</p>
+                  <h3>OPERATE THE CRANK</h3>
+                  <p><b>A · ACCELERATE</b> adds RPM. <b>S · STABILIZE</b> engages an eight-second hold near the safe range. <b>D · RELEASE PRESSURE</b> brakes wheels above their safe maximum.</p>
+                  <p><b>GREEN</b> is each wheel's safe band. <b>AMBER</b> is above safe RPM; use D. <b>RED at 420 RPM</b> is the redline; avoid it.</p>
+                  <p>Gusts add wind drive; lulls reduce it, so RPM may fall. Wind traps swing the load quickly. In gravity levels, follow the arrow: direction changes every five valid crank actions.</p>
+                  <p>Press PAUSE or P to stop the physics and survival timer. Use HELP during a level to reopen this guide.</p>
                 </article>
               </div>
               <div class="manual-note"><span class="status-dot"></span> CRANK KEYS // A ACCELERATE · S STABILIZE · D RELEASE PRESSURE</div>

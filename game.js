@@ -476,6 +476,8 @@
   const briefingCondition = stage.querySelector("#briefing-condition");
   const briefingLaunchButton = stage.querySelector("#briefing-launch");
   const briefingLaunchLabel = briefingLaunchButton?.querySelector("span");
+  const instructionsHomeButton = stage.querySelector("#instructions-home");
+  const instructionsReturnButton = stage.querySelector("#instructions-return");
   const levelThreeCard = stage.querySelector(".level-card[aria-label^='Sector 03']");
   const levelThreeStatus = stage.querySelector("#level-three-status");
   const levelThreeDescription = stage.querySelector("#level-three-description");
@@ -537,6 +539,7 @@
   const tutorialStepIndex = stage.querySelector("#tutorial-step-index");
   const tutorialStepName = stage.querySelector("#tutorial-step-name");
   const tutorialNextButton = stage.querySelector("#tutorial-next");
+  const tutorialSkipButton = stage.querySelector("#tutorial-skip");
   const survivalHud = stage.querySelector("#survival-hud");
   const survivalTrack = stage.querySelector("#survival-track");
   const survivalFill = stage.querySelector("#survival-fill");
@@ -1198,6 +1201,11 @@
     id: 0,
     mode: "inactive",
     tutorialStep: 1,
+    windHintsShown: { gust: false, lull: false, trap: false },
+    gravityHintShown: false,
+    eventHint: "",
+    eventHintTone: "blue",
+    eventHintUntil: 0,
     safeSeconds: 0,
     outOfRangeSeconds: 0,
     rangeBreakRecorded: false,
@@ -1291,6 +1299,8 @@
       !(briefingCondition instanceof HTMLElement) ||
       !(briefingLaunchButton instanceof HTMLButtonElement) ||
       !(briefingLaunchLabel instanceof HTMLElement) ||
+      !(instructionsHomeButton instanceof HTMLButtonElement) ||
+      !(instructionsReturnButton instanceof HTMLButtonElement) ||
       !(levelThreeCard instanceof HTMLElement) ||
       !(levelThreeStatus instanceof HTMLElement) ||
       !(levelThreeDescription instanceof HTMLElement) ||
@@ -1352,6 +1362,7 @@
       !(tutorialStepIndex instanceof HTMLElement) ||
       !(tutorialStepName instanceof HTMLElement) ||
       !(tutorialNextButton instanceof HTMLButtonElement) ||
+      !(tutorialSkipButton instanceof HTMLButtonElement) ||
       !(survivalHud instanceof HTMLElement) ||
       !(survivalTrack instanceof HTMLElement) ||
       !(survivalFill instanceof HTMLElement) ||
@@ -1617,6 +1628,47 @@
     });
   }
 
+  function showGameplayHint(message, tone = "blue") {
+    levelRun.eventHint = message;
+    levelRun.eventHintTone = tone;
+    levelRun.eventHintUntil = performance.now() + 8000;
+  }
+
+  function getRPMDangerHint(wheelLimits) {
+    const activeWheels = getActiveWheels();
+    const redlineWheel = activeWheels.find((wheel) =>
+      flywheelSpeed[wheel.rpmKey] >= wheelLimits[wheel.limitKey].redline,
+    );
+    if (redlineWheel) {
+      return `REDLINE · ${redlineWheel.label} · PRESS D NOW.`;
+    }
+
+    const nearRedlineWheel = activeWheels.find((wheel) =>
+      flywheelSpeed[wheel.rpmKey] >= RPM_LIMITS.warning,
+    );
+    if (nearRedlineWheel) {
+      return `REDLINE NEAR · ${nearRedlineWheel.label} · PRESS D.`;
+    }
+
+    const highWheel = activeWheels.find((wheel) =>
+      flywheelSpeed[wheel.rpmKey] > wheelLimits[wheel.limitKey].safeMax,
+    );
+    if (highWheel) {
+      return `ABOVE SAFE · ${highWheel.label} · PRESS D.`;
+    }
+
+    const lowWheel = activeWheels.find((wheel) =>
+      physics.hasBeenDriven &&
+      flywheelSpeed[wheel.rpmKey] < wheelLimits[wheel.limitKey].safeMin,
+    );
+    if (lowWheel) {
+      return flywheelSpeed[lowWheel.rpmKey] <= RPM_LIMITS.stall + 18
+        ? `STALL RISK · ${lowWheel.label} · PRESS A.`
+        : `LOW RPM · ${lowWheel.label} · PRESS A.`;
+    }
+    return "";
+  }
+
   function renderLevelHUD() {
     const config = getActiveLevelConfig();
     const wheelLimits = config.wheelLimits;
@@ -1635,12 +1687,12 @@
         flywheelSpeed[wheel.rpmKey] > wheelLimits[wheel.limitKey].safeMax,
       );
       const hints = [
-        "A AND B ARE SHAFT-COUPLED 1:1 · SAFE ZONE 120–300 RPM.",
-        "PRESS A · WATCH BOTH RPM NEEDLES RISE INTO THE GREEN BAND.",
-        "PRESS S · BALANCE BOTH WHEELS INSIDE THEIR SAFE BANDS.",
+        "A + B LINK 1:1 · SAFE 120–300 RPM.",
+        "PRESS A · DRIVE BOTH INTO GREEN.",
+        "PRESS S · BALANCE BOTH IN GREEN.",
         pressureRequired
-          ? "PRESS D · RELEASE EXCESS RPM WITHOUT STOPPING THE WHEELS."
-          : "ACCELERATE ABOVE 300 RPM, THEN USE RELEASE PRESSURE (D).",
+          ? "PRESS D · BRAKE HIGH RPM, AVOID STALL."
+          : "PRESS A PAST 300, THEN PRESS D.",
       ];
       let expectedControl = "";
       if (levelRun.tutorialStep === 2) expectedControl = "accelerate";
@@ -1652,6 +1704,7 @@
       if (expectedControl) machineScreen.dataset.guideControl = expectedControl;
       else delete machineScreen.dataset.guideControl;
       tutorialNextButton.hidden = levelRun.tutorialStep !== 1;
+      tutorialSkipButton.hidden = false;
       updateText(tutorialStepIndex, `STEP ${levelRun.tutorialStep} / ${TUTORIAL_STEPS.length}`);
       updateText(tutorialStepName, step.name);
       updateText(controlEyebrow, "LEVEL 01 · TUTORIAL");
@@ -1662,6 +1715,7 @@
       delete machineScreen.dataset.tutorialStep;
       delete machineScreen.dataset.guideControl;
       tutorialNextButton.hidden = true;
+      tutorialSkipButton.hidden = true;
       if (showSurvival) {
         const progress = Math.min(1, levelRun.safeSeconds / config.survivalSeconds);
         const waiting = awaitingSafeRange;
@@ -1720,6 +1774,23 @@
       survivalFill.style.transform = "scaleX(0)";
       updateText(survivalTimeReadout, `00:00 / ${formatClock(config.survivalSeconds)}`);
     }
+
+    if (!levelEnded) {
+      const dangerHint = inTutorial && levelRun.tutorialStep === 1
+        ? ""
+        : getRPMDangerHint(wheelLimits);
+      if (dangerHint) {
+        updateText(feedbackText, dangerHint);
+        feedbackReadout.dataset.tone = "orange";
+      } else if (
+        showSurvival &&
+        levelRun.eventHint &&
+        performance.now() < levelRun.eventHintUntil
+      ) {
+        updateText(feedbackText, levelRun.eventHint);
+        feedbackReadout.dataset.tone = levelRun.eventHintTone;
+      }
+    }
   }
 
   function advanceTutorialAfterAction(action) {
@@ -1739,6 +1810,15 @@
   function continueTutorial() {
     if (levelRun.id !== 1 || levelRun.mode !== "tutorial" || levelRun.tutorialStep !== 1) return;
     levelRun.tutorialStep = 2;
+    renderLevelHUD();
+    controlButtons[0].focus({ preventScroll: true });
+  }
+
+  function skipTutorial() {
+    if (levelRun.id !== 1 || levelRun.mode !== "tutorial") return;
+    levelRun.mode = "await-safe";
+    levelRun.outOfRangeSeconds = 0;
+    levelRun.rangeBreakRecorded = false;
     renderLevelHUD();
     controlButtons[0].focus({ preventScroll: true });
   }
@@ -1972,6 +2052,11 @@
       id: levelId,
       mode: levelId === 1 ? "tutorial" : "await-safe",
       tutorialStep: 1,
+      windHintsShown: { gust: false, lull: false, trap: false },
+      gravityHintShown: false,
+      eventHint: "",
+      eventHintTone: "blue",
+      eventHintUntil: 0,
       safeSeconds: 0,
       outOfRangeSeconds: 0,
       rangeBreakRecorded: false,
@@ -2036,6 +2121,16 @@
   function enterWindPhase(phase) {
     wind.phase = phase;
     wind.phaseElapsedSeconds = 0;
+    if (phase === "gust-warning" && !levelRun.windHintsShown.gust) {
+      levelRun.windHintsShown.gust = true;
+      showGameplayHint("GUST: wind drives RPM up; use D above green.", "orange");
+    } else if (phase === "lull-warning" && !levelRun.windHintsShown.lull) {
+      levelRun.windHintsShown.lull = true;
+      showGameplayHint("LULL: less wind drive; use A if RPM falls.", "blue");
+    } else if (phase === "trap-warning" && !levelRun.windHintsShown.trap) {
+      levelRun.windHintsShown.trap = true;
+      showGameplayHint("WIND TRAP: load swings fast; adjust with A/S/D.", "orange");
+    }
     if (phase === "recovering") wind.recoveryStartIntensity = wind.intensity;
     audio.playWind(phase);
   }
@@ -2232,6 +2327,10 @@
     gravity.isShifting = true;
     audio.playGravityShift();
     gravity.feedback = `GRAVITY SHIFT · ${GRAVITY_DIRECTIONS[gravity.directionIndex].label}`;
+    if (!levelRun.gravityHintShown) {
+      levelRun.gravityHintShown = true;
+      showGameplayHint("GRAVITY SHIFT: load changed direction; follow the arrow.", "violet");
+    }
     machineBoard.classList.add("is-gravity-shifting");
     if (gravityEffectTimer) window.clearTimeout(gravityEffectTimer);
     gravityEffectTimer = window.setTimeout(() => {
@@ -2941,6 +3040,16 @@
   function openLevelBriefing(levelId) {
     const config = LEVEL_CONFIGS[levelId];
     if (!config) throw new Error(`Unknown Kinetic Tachometer briefing: ${levelId}`);
+    const wheelNames = levelId >= 3
+      ? { left: "A", center: "B", right: "C" }
+      : { left: "A", right: "B" };
+    const briefingWheels = levelId >= 3
+      ? ["left", "center", "right"]
+      : ["left", "right"];
+    const safeBands = briefingWheels
+      .map((wheel) => [wheel, config.wheelLimits[wheel]])
+      .map(([wheel, limits]) => `${wheelNames[wheel]} ${limits.safeMin}–${limits.safeMax}`)
+      .join(" · ");
 
     updateText(briefingKicker,
       `LEVEL 0${levelId} BRIEFING · ${levelId === 1 ? "TRAINING CHAMBER" : levelId === 2 ? "FACTORY CHAMBER" : levelId === 3 ? "WIND TRAP CHAMBER" : levelId === 4 ? "ROTATING-GRAVITY CHAMBER" : "KINETIC CORE CHAMBER"}`,
@@ -2968,27 +3077,29 @@
     updateText(briefingDescription, levelId === 1
       ? "Learn to drive, balance, and safely brake two linked flywheels in the induction chamber."
       : levelId === 2
-        ? "Operate the same coupled flywheel machine as rising gusts and wind lulls push against the gear train."
+        ? "Keep two linked flywheels in range as gusts drive them harder and lulls reduce wind drive."
         : levelId === 3
-          ? "A adds torque to Drive A and the coupled gears transfer it through B and C. Once the rotors are near the green band, S engages an eight-second stabilizer to synchronize and hold their RPM. D brakes wheels above their safe limits. Traps are warned before they hit."
+          ? "Balance three coupled flywheels through gusts, lulls, and unstable wind traps. Gravity stays fixed down."
           : levelId === 4
-            ? "Operate the three coupled flywheels with A, S, and D. Gravity rotates clockwise through Down, Left, Up, and Right after every five valid actions; the next shift is announced at 4/5. Gusts and lulls alter the wind load, so heed the RPM warning before the redline."
-            : "The final three-wheel core combines violent gusts, sudden lulls, rotating gravity, and mechanical pressure that rises each wind cycle. Synchronization weakens over time. Use A to recover low RPM, S to stabilize near the shared safe band, and D to bleed excess pressure.");
-    updateText(briefingConditions, levelId === 1
-      ? "Hold both gauges inside their green safe bands for 30 seconds. Training conditions keep wind normal and gravity down."
-      : levelId === 2
-        ? "Hold both individual safe bands for 45 seconds. Gusts intensify over time; gravity remains down."
-        : levelId === 3
-          ? "WIN: keep A 205–325, B 180–300, and C 225–345 RPM for 60 seconds. The hold resets after 1.65 seconds outside any band. FAIL: stall a rotor for 7 seconds or cross 420 RPM for 1.75 seconds. Gravity stays fixed down."
-          : levelId === 4
-            ? "WIN: keep A 210–330, B 190–310, and C 220–340 RPM for 75 seconds. The hold resets after 1.65 seconds outside any band. FAIL: stall a rotor for 7 seconds or cross 420 RPM for 1.75 seconds. Expect a gravity shift every five valid actions."
-            : "FINAL OBJECTIVE: keep A 230–340, B 215–325, and C 245–355 RPM for 90 seconds. Gravity shifts every five valid actions. Pressure and synchronization challenge rise each wind cycle. Recover from low RPM, avoid 420 RPM, and keep every wheel in range until the timer ends.");
+            ? "Balance three coupled flywheels as wind changes and gravity shifts after every five valid crank actions."
+            : "Hold the final three-wheel core as wind pressure rises, synchronization weakens, and gravity rotates.");
+    updateText(
+      briefingConditions,
+      `WIN: Keep ${safeBands} RPM in green for ${config.survivalSeconds} seconds. Avoid stalls and the 420 RPM redline.`,
+    );
     updateText(briefingLevel, `0${levelId} / 05`);
     updateText(briefingObjective, `${levelId >= 3 ? "TRIPLE SAFE HOLD" : "SAFE HOLD"} · ${config.survivalSeconds} SEC`);
     updateText(briefingCondition, levelId === 1 ? "TRAINING" : levelId === 2 ? "GUSTS & LULLS" : levelId === 3 ? "GUSTS · LULLS · TRAPS" : levelId === 4 ? "GRAVITY · GUSTS · LULLS" : "CORE PRESSURE · GRAVITY · STORMS");
     updateText(briefingLaunchLabel, `BEGIN LEVEL 0${levelId}`);
     briefingLaunchButton.dataset.action = `begin-level-${["one", "two", "three", "four", "five"][levelId - 1]}`;
+    briefingLaunchButton.setAttribute("aria-describedby", "briefing-objective briefing-conditions");
     showScreen("briefing");
+  }
+
+  function openInstructions(returnToGame = false) {
+    instructionsHomeButton.hidden = returnToGame;
+    instructionsReturnButton.hidden = !returnToGame;
+    showScreen("instructions");
   }
 
   function openLevelSelect(message = "") {
@@ -3018,6 +3129,20 @@
     }
     if (actionName === "tutorial-next") {
       continueTutorial();
+      return;
+    }
+    if (actionName === "tutorial-skip") {
+      skipTutorial();
+      return;
+    }
+    if (actionName === "open-game-guide") {
+      openInstructions(true);
+      return;
+    }
+    if (actionName === "return-to-game") {
+      instructionsHomeButton.hidden = false;
+      instructionsReturnButton.hidden = true;
+      showScreen("machine");
       return;
     }
     if (actionName === "open-level-one-briefing") {
@@ -3078,6 +3203,10 @@
       }
       if (screenName === "briefing") {
         openLevelBriefing(1);
+        return;
+      }
+      if (screenName === "instructions") {
+        openInstructions();
         return;
       }
       showScreen(screenName);
