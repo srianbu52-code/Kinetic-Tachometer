@@ -1954,7 +1954,7 @@
     levelThreeCard.classList.add("level-card--available");
     levelThreeCard.setAttribute("aria-label", "Sector 03, unlocked");
     updateText(levelThreeStatus, "UNLOCKED");
-    updateText(levelThreeDescription, "Balance three coupled flywheels through stronger gusts and longer wind lulls.");
+    updateText(levelThreeDescription, "Descend into the Deep Engine and balance three flywheels through stronger gusts and longer wind lulls.");
     levelThreeLock.hidden = true;
     levelThreeOpenButton.hidden = false;
     updateText(levelsAvailableCount, "03 AVAILABLE");
@@ -1965,7 +1965,7 @@
     levelFourCard.classList.add("level-card--available");
     levelFourCard.setAttribute("aria-label", "Sector 04, unlocked");
     updateText(levelFourStatus, "UNLOCKED");
-    updateText(levelFourDescription, "Rotate gravity while balancing three coupled flywheels through changing gusts and lulls.");
+    updateText(levelFourDescription, "Cross the Asteroid Core as gravity rotates and three flywheels face changing gusts and lulls.");
     levelFourLock.hidden = true;
     levelFourOpenButton.hidden = false;
     updateText(levelsAvailableCount, "04 AVAILABLE");
@@ -1976,7 +1976,7 @@
     levelFiveCard.classList.add("level-card--available");
     levelFiveCard.setAttribute("aria-label", "Sector 05, unlocked");
     updateText(levelFiveStatus, "UNLOCKED");
-    updateText(levelFiveDescription, "Survive the final core overload as wind and pressure rise and synchronization degrades.");
+    updateText(levelFiveDescription, "Reach the final energy chamber and hold the core steady against rising wind and mechanical pressure.");
     levelFiveLock.hidden = true;
     levelFiveOpenButton.hidden = false;
     updateText(levelsAvailableCount, "05 AVAILABLE");
@@ -2555,33 +2555,37 @@
       updateText(
         machineArtTitleReadout,
         config.id === 5
-          ? "The Kinetic Core triple-flywheel assembly"
+          ? "The Kinetic Core final energy chamber and triple-flywheel assembly"
           : config.id === 4
-          ? "Gravity Shift three-flywheel assembly"
+          ? "Asteroid Core outer-space station and three-flywheel assembly"
           : config.id === 3
-            ? "Wind Trap three-flywheel assembly"
-            : "Induction chamber twin-flywheel assembly",
+            ? "Deep Engine underwater ruins and three-flywheel assembly"
+            : config.id === 2
+              ? "Sky Tower floating platforms and twin-flywheel assembly"
+              : "Steam Factory sunset foundry and twin-flywheel assembly",
       );
       updateText(
         machineArtDescriptionReadout,
         config.id === 5
-          ? "The final kinetic core drives three brass flywheels and twin gears through fierce gusts, sudden wind lulls, rotating gravity, and rising mechanical pressure."
+          ? "A spectacular final energy chamber surrounds three brass flywheels with enormous rotating turbines, golden machinery, electric blue and purple energy, and a blazing central core."
           : config.id === 4
-          ? "Three coupled brass flywheels and golden gears keep spinning as the gravity field rotates clockwise through four directions; changing wind gusts and lulls sweep the chamber."
+          ? "Three coupled brass flywheels and golden gears turn inside a purple nebula with distant planets, drifting asteroids, and glowing mechanical stations as gravity rotates."
           : config.id === 3
-            ? "Three coupled brass flywheels with glowing energy cores connect through two golden gears and a shared shaft, surrounded by animated storm streams and turbines."
-            : "Two rotating brass flywheels turn around blue and violet energy cores, linked by a central gear and drive shaft, with wind turbines, directional wind streams, and a working crank arm.",
+            ? "Three coupled brass flywheels with glowing energy cores connect through two golden gears and a shared shaft beneath deep blue water, bubbles, aquatic lights, and mysterious engine ruins."
+            : config.id === 2
+              ? "Two rotating brass flywheels turn around blue and violet energy cores above floating mechanical islands, sky platforms, glowing blue towers, drifting clouds, and energy particles."
+              : "Two rotating brass flywheels turn around blue and violet energy cores in a sunset-lit steam factory, with towering foundries, moving gears, rising steam, and distant airships.",
       );
       updateText(
         machineBoardCaption,
         config.id === 1
-          ? "INDUCTION BAY // TRAINING RIG"
+          ? "THE STEAM FACTORY // INDUCTION RIG"
           : config.id === 2
-            ? "FACTORY BAY // GEAR PRESSURE"
+            ? "THE SKY TOWER // GEAR PRESSURE"
             : config.id === 3
-              ? "WIND TRAP // TRIPLE-DRIVE CHAMBER"
+              ? "THE DEEP ENGINE // TRIPLE-DRIVE"
               : config.id === 4
-                ? "GRAVITY SHIFT // ROTATING-FIELD CHAMBER"
+                ? "THE ASTEROID CORE // ROTATING GRAVITY"
                 : "THE KINETIC CORE // FINAL OVERDRIVE",
       );
       machineCenterLabel.hidden = !triadActive;
@@ -3154,18 +3158,18 @@
       .join(" · ");
 
     updateText(briefingKicker,
-      `LEVEL 0${levelId} BRIEFING · ${levelId === 1 ? "TRAINING CHAMBER" : levelId === 2 ? "FACTORY CHAMBER" : levelId === 3 ? "WIND TRAP CHAMBER" : levelId === 4 ? "ROTATING-GRAVITY CHAMBER" : "KINETIC CORE CHAMBER"}`,
+      `LEVEL 0${levelId} BRIEFING · ${levelId === 1 ? "STEAM FACTORY" : levelId === 2 ? "SKY TOWER" : levelId === 3 ? "DEEP ENGINE" : levelId === 4 ? "ASTEROID CORE" : "KINETIC CORE"}`,
     );
     updateText(briefingTitle, config.title);
     updateText(briefingVisualLabel, `CORE // 0${levelId}`);
     updateText(briefingEyebrow, levelId === 1
-      ? "MECHANICAL TRAINING PROTOCOL"
+      ? "STEAM FACTORY · TRAINING PROTOCOL"
       : levelId === 2
-        ? "WIND LOAD PROTOCOL"
+        ? "SKY TOWER · WIND LOAD PROTOCOL"
         : levelId === 3
-          ? "TRIPLE-DRIVE WIND TRAP"
+          ? "DEEP ENGINE · TRIPLE-DRIVE WIND TRAP"
           : levelId === 4
-            ? "ROTATING-GRAVITY PROTOCOL"
+            ? "ASTEROID CORE · ROTATING-GRAVITY PROTOCOL"
             : "FINAL CORE OVERDRIVE");
     updateText(briefingSubtitle, levelId === 1
       ? "Master the first rotation."
@@ -3177,14 +3181,14 @@
             ? "Keep the machine turning as gravity shifts."
             : "Hold the kinetic core through its final overload.");
     updateText(briefingDescription, levelId === 1
-      ? "Learn to drive, balance, and safely brake two linked flywheels in the induction chamber."
+            ? "Learn to drive, balance, and safely brake two linked flywheels in a sunset-lit steam factory."
       : levelId === 2
-        ? "Keep two linked flywheels in range as gusts drive them harder and lulls reduce wind drive."
+        ? "Keep two linked flywheels in range across floating sky platforms as gusts drive them harder and lulls reduce wind drive."
         : levelId === 3
-          ? "Balance three coupled flywheels through gusts, lulls, and unstable wind traps. Gravity stays fixed down."
+          ? "Balance three coupled flywheels through gusts, lulls, and unstable wind traps among deep-water ruins. Gravity stays fixed down."
           : levelId === 4
-            ? "Balance three coupled flywheels as wind changes and gravity shifts after every five valid crank actions."
-            : "Hold the final three-wheel core as wind pressure rises, synchronization weakens, and gravity rotates.");
+            ? "Balance three coupled flywheels in the purple asteroid field as wind changes and gravity shifts after every five valid crank actions."
+            : "Hold the final three-wheel core in a vast turbine chamber as wind pressure rises, synchronization weakens, and gravity rotates.");
     updateText(
       briefingConditions,
       `WIN: Keep ${safeBands} RPM in green for ${config.survivalSeconds} seconds. Avoid stalls and the 420 RPM redline.`,
