@@ -553,10 +553,21 @@
   const levelResultMessage = stage.querySelector("#level-result-message");
   const resultStars = stage.querySelector("#result-stars");
   const levelResultScore = stage.querySelector("#level-result-score");
+  const levelResultBonus = stage.querySelector("#level-result-bonus");
   const resultRetryButton = stage.querySelector("#result-retry");
   const resultNextButton = stage.querySelector("#result-next");
   const resultMenuButton = stage.querySelector("#result-main-menu");
   const levelsNotice = stage.querySelector("#levels-notice");
+  const achievementGrid = stage.querySelector("#achievement-grid");
+  const achievementProgressCount = stage.querySelector("#achievement-progress-count");
+  const levelProgressCount = stage.querySelector("#level-progress-count");
+  const levelProgressTrack = stage.querySelector("#level-progress-track");
+  const levelProgressFill = stage.querySelector("#level-progress-fill");
+  const levelProgressGrid = stage.querySelector("#level-progress-grid");
+  const achievementToast = stage.querySelector("#achievement-toast");
+  const achievementToastTitle = stage.querySelector("#achievement-toast-title");
+  const achievementToastDetail = stage.querySelector("#achievement-toast-detail");
+  const achievementToastReward = stage.querySelector("#achievement-toast-reward");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const settings = { motion: !reducedMotion, particles: true, music: true, soundEffects: true };
   const audio = createAudioSystem(settings);
@@ -584,6 +595,15 @@
     right: { safeMin: 120, safeMax: 300, redline: 420 },
     center: { safeMin: 120, safeMax: 300, redline: 420 },
   };
+  const PROGRESS_STORAGE_KEY = "kinetic-tachometer-progress-v1";
+  const ACHIEVEMENT_BONUS_POINTS = 1000;
+  const ACHIEVEMENTS = [
+    { id: "perfect-sync", name: "PERFECT SYNC", description: "Complete a level without any flywheel leaving its safe RPM band.", glyph: "✧", qualifies: () => levelRun.perfectSync },
+    { id: "wind-tamer", name: "WIND TAMER", description: "Complete a level after riding out a strong gust or wind trap.", glyph: "ϟ", qualifies: () => levelRun.survivedDifficultWind },
+    { id: "gravity-master", name: "GRAVITY MASTER", description: "Complete a level after surviving at least two gravity rotations.", glyph: "◉", qualifies: () => levelRun.gravityRotations >= 2 },
+    { id: "zero-stall", name: "ZERO STALL", description: "Complete a level without a flywheel stalling during the safe-hold run.", glyph: "⟲", qualifies: () => !levelRun.stallOccurred },
+    { id: "mechanical-genius", name: "MECHANICAL GENIUS", description: "Complete a level with a base score of 10,000 points or higher.", glyph: "✦", qualifies: (score) => score >= 10000 },
+  ];
 
   function createAudioSystem(preferences) {
     const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
@@ -1189,7 +1209,13 @@
     stars: 0,
     failureReason: "",
     windCycles: 0,
+    perfectSync: true,
+    survivedDifficultWind: false,
+    gravityRotations: 0,
+    stallOccurred: false,
+    bonusPoints: 0,
   };
+  const progress = loadProgress();
   const rotorAngle = { left: 0, center: 0, right: 0, idler: 0, secondaryIdler: 0 };
   let actionLocked = false;
   let isPaused = false;
@@ -1200,6 +1226,8 @@
   let pressTimer = 0;
   let gravityEffectTimer = 0;
   let gravityFeedbackTimer = 0;
+  let achievementToastTimer = 0;
+  const achievementToastQueue = [];
 
   function getGauge(letter) {
     const prefix = `gauge-${letter}`;
@@ -1340,10 +1368,21 @@
       !(levelResultMessage instanceof HTMLElement) ||
       !(resultStars instanceof HTMLElement) ||
       !(levelResultScore instanceof HTMLElement) ||
+      !(levelResultBonus instanceof HTMLElement) ||
       !(resultRetryButton instanceof HTMLButtonElement) ||
       !(resultNextButton instanceof HTMLButtonElement) ||
       !(resultMenuButton instanceof HTMLButtonElement) ||
       !(levelsNotice instanceof HTMLElement) ||
+      !(achievementGrid instanceof HTMLElement) ||
+      !(achievementProgressCount instanceof HTMLElement) ||
+      !(levelProgressCount instanceof HTMLElement) ||
+      !(levelProgressTrack instanceof HTMLElement) ||
+      !(levelProgressFill instanceof HTMLElement) ||
+      !(levelProgressGrid instanceof HTMLElement) ||
+      !(achievementToast instanceof HTMLElement) ||
+      !(achievementToastTitle instanceof HTMLElement) ||
+      !(achievementToastDetail instanceof HTMLElement) ||
+      !(achievementToastReward instanceof HTMLElement) ||
       controlButtons.length !== 3) {
     throw new Error("Kinetic Tachometer is missing one or more crank controls or speed readouts.");
   }
@@ -1402,11 +1441,171 @@
     if (element.textContent !== value) element.textContent = value;
   }
 
+  function loadProgress() {
+    const emptyProgress = {
+      unlockedAchievements: [],
+      completedLevels: [],
+      bestScores: {},
+      levelStars: {},
+    };
+    let stored;
+    try {
+      stored = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
+    } catch (error) {
+      console.error("Could not read Kinetic Tachometer progress from localStorage.", error);
+      return emptyProgress;
+    }
+    if (stored === null) return emptyProgress;
+
+    try {
+      const parsed = JSON.parse(stored);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) ||
+          parsed.version !== 1 ||
+          !Array.isArray(parsed.unlockedAchievements) ||
+          !Array.isArray(parsed.completedLevels) ||
+          !parsed.bestScores || typeof parsed.bestScores !== "object" || Array.isArray(parsed.bestScores) ||
+          !parsed.levelStars || typeof parsed.levelStars !== "object" || Array.isArray(parsed.levelStars)) {
+        throw new Error("Stored progress has an unsupported or invalid format.");
+      }
+
+      const knownAchievements = new Set(ACHIEVEMENTS.map((achievement) => achievement.id));
+      const knownLevelIds = new Set(Object.keys(LEVEL_CONFIGS));
+      const validLevelMap = (value, maxValue) => Object.fromEntries(
+        Object.entries(value).filter(([levelId, score]) =>
+          knownLevelIds.has(levelId) && Number.isFinite(score) && score >= 0 && score <= maxValue,
+        ),
+      );
+      return {
+        unlockedAchievements: [...new Set(parsed.unlockedAchievements.filter((id) => knownAchievements.has(id)))],
+        completedLevels: [...new Set(parsed.completedLevels.filter((id) => Number.isInteger(id) && LEVEL_CONFIGS[id]))],
+        bestScores: validLevelMap(parsed.bestScores, Number.MAX_SAFE_INTEGER),
+        levelStars: validLevelMap(parsed.levelStars, 3),
+      };
+    } catch (error) {
+      console.error("Could not parse Kinetic Tachometer progress from localStorage.", error);
+      return emptyProgress;
+    }
+  }
+
+  function saveProgress() {
+    try {
+      window.localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify({
+        version: 1,
+        unlockedAchievements: progress.unlockedAchievements,
+        completedLevels: progress.completedLevels,
+        bestScores: progress.bestScores,
+        levelStars: progress.levelStars,
+      }));
+    } catch (error) {
+      console.error("Could not save Kinetic Tachometer progress to localStorage.", error);
+    }
+  }
+
   function formatClock(seconds) {
     const wholeSeconds = Math.max(0, Math.floor(seconds));
     const minutes = String(Math.floor(wholeSeconds / 60)).padStart(2, "0");
     const remainder = String(wholeSeconds % 60).padStart(2, "0");
     return `${minutes}:${remainder}`;
+  }
+
+  function renderAchievementProgress() {
+    const earnedAchievements = new Set(progress.unlockedAchievements);
+    const completedLevels = new Set(progress.completedLevels);
+    const completedCount = completedLevels.size;
+    const earnedCount = earnedAchievements.size;
+    const levelCount = Object.keys(LEVEL_CONFIGS).length;
+    updateText(achievementProgressCount, `${earnedCount} / ${ACHIEVEMENTS.length} EARNED`);
+    updateText(levelProgressCount, `${completedCount} / ${levelCount}`);
+    levelProgressTrack.setAttribute("aria-valuenow", String(completedCount));
+    levelProgressFill.style.width = `${(completedCount / levelCount) * 100}%`;
+
+    const levelCards = document.createDocumentFragment();
+    for (const levelId of Object.keys(LEVEL_CONFIGS)) {
+      const card = document.createElement("article");
+      card.className = "level-progress-item";
+      if (completedLevels.has(Number(levelId))) card.classList.add("is-complete");
+
+      const label = document.createElement("span");
+      label.className = "level-progress-label";
+      label.textContent = `SECTOR 0${levelId} · ${completedLevels.has(Number(levelId)) ? "COMPLETE" : "INCOMPLETE"}`;
+      card.append(label);
+
+      const stars = document.createElement("span");
+      stars.className = "level-progress-stars";
+      stars.setAttribute("aria-label", `${progress.levelStars[levelId] || 0} out of 3 stars`);
+      for (let star = 1; star <= 3; star += 1) {
+        const starElement = document.createElement("span");
+        starElement.textContent = "★";
+        if (star <= (progress.levelStars[levelId] || 0)) starElement.classList.add("is-earned");
+        stars.append(starElement);
+      }
+      card.append(stars);
+
+      const score = document.createElement("span");
+      score.className = "level-progress-score";
+      score.textContent = progress.bestScores[levelId] === undefined
+        ? "NO SCORE"
+        : `${progress.bestScores[levelId].toLocaleString("en-US")} PTS`;
+      score.setAttribute("aria-label", progress.bestScores[levelId] === undefined
+        ? "No score yet"
+        : `Best score ${progress.bestScores[levelId].toLocaleString("en-US")} points`);
+      card.append(score);
+      levelCards.append(card);
+    }
+    levelProgressGrid.replaceChildren(levelCards);
+
+    const achievementCards = document.createDocumentFragment();
+    for (const achievement of ACHIEVEMENTS) {
+      const isEarned = earnedAchievements.has(achievement.id);
+      const card = document.createElement("article");
+      card.className = `achievement-card${isEarned ? " is-earned" : ""}`;
+
+      const badge = document.createElement("span");
+      badge.className = "achievement-badge";
+      badge.setAttribute("aria-hidden", "true");
+      const glyph = document.createElement("span");
+      glyph.textContent = achievement.glyph;
+      badge.append(glyph);
+      card.append(badge);
+
+      const title = document.createElement("h4");
+      title.textContent = achievement.name;
+      card.append(title);
+      const description = document.createElement("p");
+      description.textContent = achievement.description;
+      card.append(description);
+      const status = document.createElement("span");
+      status.className = "achievement-card-status";
+      status.textContent = isEarned
+        ? `EARNED · +${ACHIEVEMENT_BONUS_POINTS.toLocaleString("en-US")} PTS`
+        : "LOCKED";
+      card.append(status);
+      achievementCards.append(card);
+    }
+    achievementGrid.replaceChildren(achievementCards);
+  }
+
+  function showNextAchievementNotification() {
+    const achievement = achievementToastQueue.shift();
+    if (!achievement) {
+      achievementToast.hidden = true;
+      achievementToastTimer = 0;
+      return;
+    }
+
+    updateText(achievementToastTitle, achievement.name);
+    updateText(achievementToastDetail, achievement.description);
+    updateText(achievementToastReward, `+${ACHIEVEMENT_BONUS_POINTS.toLocaleString("en-US")} PTS`);
+    achievementToast.hidden = false;
+    achievementToastTimer = window.setTimeout(() => {
+      showNextAchievementNotification();
+    }, 3200);
+  }
+
+  function notifyUnlockedAchievements(unlockedAchievements) {
+    if (unlockedAchievements.length === 0) return;
+    achievementToastQueue.push(...unlockedAchievements);
+    if (!achievementToastTimer) showNextAchievementNotification();
   }
 
   function areFlywheelsSafe() {
@@ -1572,6 +1771,7 @@
         : levelRun.failureReason,
     );
     resultStars.hidden = !completed;
+    levelResultBonus.hidden = true;
     if (completed) {
       const stars = levelRun.rangeBreaks === 0 && levelRun.acceptedActions <= config.threeStarActions
         ? 3
@@ -1579,7 +1779,7 @@
           ? 2
           : 1;
       levelRun.stars = stars;
-      levelRun.score = Math.max(
+      const baseScore = Math.max(
         500,
         Math.round(
           config.scoreBase -
@@ -1588,11 +1788,31 @@
           (usesThreeFlywheels() ? levelRun.safeSeconds * 30 : 0),
         ),
       );
+      const newlyUnlocked = ACHIEVEMENTS.filter((achievement) =>
+        !progress.unlockedAchievements.includes(achievement.id) && achievement.qualifies(baseScore),
+      );
+      for (const achievement of newlyUnlocked) {
+        progress.unlockedAchievements.push(achievement.id);
+      }
+      levelRun.bonusPoints = newlyUnlocked.length * ACHIEVEMENT_BONUS_POINTS;
+      levelRun.score = baseScore + levelRun.bonusPoints;
+      if (levelRun.bonusPoints > 0) {
+        levelResultBonus.hidden = false;
+        updateText(levelResultBonus, `+${levelRun.bonusPoints.toLocaleString("en-US")} ACHIEVEMENT BONUS`);
+      }
+
+      if (!progress.completedLevels.includes(config.id)) progress.completedLevels.push(config.id);
+      progress.bestScores[config.id] = Math.max(progress.bestScores[config.id] || 0, levelRun.score);
+      progress.levelStars[config.id] = Math.max(progress.levelStars[config.id] || 0, stars);
+      saveProgress();
+      notifyUnlockedAchievements(newlyUnlocked);
+
       resultStars.dataset.stars = String(stars);
       resultStars.setAttribute("aria-label", `${stars} out of 3 stars`);
       updateText(levelResultScore, levelRun.score.toLocaleString("en-US"));
     } else {
       updateText(levelResultScore, "—");
+      levelRun.bonusPoints = 0;
     }
     const retryLabel = config.id === 1
       ? completed ? "REPLAY LEVEL" : "TRY AGAIN"
@@ -1674,6 +1894,16 @@
     }
 
     const stalledWheel = activeWheels.find((wheel) => flywheelSpeed[wheel.rpmKey] <= RPM_LIMITS.stall);
+    if (
+      levelRun.mode !== "inactive" &&
+      levelRun.mode !== "tutorial" &&
+      levelRun.mode !== "complete" &&
+      levelRun.mode !== "failed" &&
+      physics.hasBeenDriven &&
+      stalledWheel
+    ) {
+      levelRun.stallOccurred = true;
+    }
     if (stalledWheel) {
       levelRun.stallSeconds += deltaSeconds;
       if (levelRun.stallSeconds >= config.stallFailSeconds) {
@@ -1702,6 +1932,7 @@
         levelRun.safeSeconds + deltaSeconds,
       );
     } else {
+      levelRun.perfectSync = false;
       levelRun.outOfRangeSeconds += deltaSeconds;
       if (
         levelRun.outOfRangeSeconds >= config.rangeGraceSeconds &&
@@ -1752,6 +1983,11 @@
       stars: 0,
       failureReason: "",
       windCycles: 0,
+      perfectSync: true,
+      survivedDifficultWind: false,
+      gravityRotations: 0,
+      stallOccurred: false,
+      bonusPoints: 0,
     });
     flywheelSpeed.leftRPM = 0;
     flywheelSpeed.centerRPM = 0;
@@ -1839,6 +2075,13 @@
 
     wind.phaseElapsedSeconds += deltaSeconds;
     const phaseDuration = getWindPhaseDuration(wind.phase);
+    if (
+      levelRun.mode === "survival" &&
+      (wind.phase === "gust" || wind.phase === "wind-trap") &&
+      wind.phaseElapsedSeconds >= phaseDuration
+    ) {
+      levelRun.survivedDifficultWind = true;
+    }
 
     if (wind.phase === "normal") {
       wind.intensity = Math.min(
@@ -1993,6 +2236,9 @@
     if (gravityEffectTimer) window.clearTimeout(gravityEffectTimer);
     gravityEffectTimer = window.setTimeout(() => {
       gravity.isShifting = false;
+      if (levelRun.mode !== "complete" && levelRun.mode !== "failed") {
+        levelRun.gravityRotations += 1;
+      }
       machineBoard.classList.remove("is-gravity-shifting");
       gravityEffectTimer = 0;
       renderGravityState();
@@ -2646,6 +2892,7 @@
       screen.setAttribute("aria-hidden", String(!active));
       screen.inert = !active;
     }
+    if (name === "achievements") renderAchievementProgress();
     if (name === "machine") startMachineLoop();
     else stopMachineLoop();
     audio.setMachineActive(name === "machine" && !isPaused);

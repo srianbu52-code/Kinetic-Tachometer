@@ -76,8 +76,11 @@
               <button class="menu-button" type="button" data-screen="levels">
                 <span class="menu-button-index">02</span><span>LEVEL SELECT</span><span class="menu-button-arrow" aria-hidden="true">↗</span>
               </button>
+              <button class="menu-button" type="button" data-screen="achievements">
+                <span class="menu-button-index">03</span><span>ACHIEVEMENTS</span><span class="menu-button-arrow" aria-hidden="true">↗</span>
+              </button>
               <button class="menu-button" type="button" data-screen="settings">
-                <span class="menu-button-index">03</span><span>SETTINGS</span><span class="menu-button-arrow" aria-hidden="true">↗</span>
+                <span class="menu-button-index">04</span><span>SETTINGS</span><span class="menu-button-arrow" aria-hidden="true">↗</span>
               </button>
             </nav>
             <div class="menu-footnote"><span class="footnote-line"></span> SECTOR 01 IS READY FOR INITIALIZATION</div>
@@ -520,6 +523,7 @@
                 <span aria-hidden="true">★</span><span aria-hidden="true">★</span><span aria-hidden="true">★</span>
               </div>
               <div class="level-result-score"><span>FINAL SCORE</span><strong id="level-result-score">0</strong></div>
+              <p class="level-result-bonus" id="level-result-bonus" hidden></p>
               <div class="level-result-actions">
                 <button class="result-button result-button--primary" id="result-retry" type="button" data-action="replay-level">RETRY LEVEL</button>
                 <button class="result-button" id="result-next" type="button" data-action="next-level">NEXT LEVEL</button>
@@ -609,6 +613,42 @@
             </div>
           </div>
         </section>
+
+        <section class="screen screen--panel" id="screen-achievements" aria-labelledby="achievements-title" aria-hidden="true">
+          <div class="panel-shell achievements-shell">
+            <header class="panel-header">
+              <button class="back-button" type="button" data-action="home"><span aria-hidden="true">←</span> MAIN MENU</button>
+              <div class="panel-heading">
+                <span class="panel-kicker"><i></i> OPERATOR RECORD <i></i></span>
+                <h2 id="achievements-title">ACHIEVEMENTS</h2>
+              </div>
+              <button class="close-button" type="button" data-action="home" aria-label="Close achievements">×</button>
+            </header>
+            <div class="achievements-content">
+              <section class="achievement-progress" aria-labelledby="progress-title">
+                <div class="achievement-progress-heading">
+                  <div><span class="eyebrow-label"><i></i> CAREER PROGRESS</span><h3 id="progress-title">SECTOR COMPLETION</h3></div>
+                  <strong id="level-progress-count">0 / 5</strong>
+                </div>
+                <div class="achievement-progress-track" role="progressbar" id="level-progress-track" aria-label="Levels completed" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><i id="level-progress-fill"></i></div>
+                <div class="level-progress-grid" id="level-progress-grid" aria-label="Level stars and best scores"></div>
+              </section>
+              <section class="achievement-collection" aria-labelledby="collection-title">
+                <div class="achievement-collection-heading">
+                  <div><span class="eyebrow-label"><i></i> MERIT ARCHIVE</span><h3 id="collection-title">ACHIEVEMENT BADGES</h3></div>
+                  <strong id="achievement-progress-count">0 / 5 EARNED</strong>
+                </div>
+                <div class="achievement-grid" id="achievement-grid"></div>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <aside class="achievement-toast" id="achievement-toast" role="status" aria-live="polite" aria-atomic="true" hidden>
+          <span class="achievement-toast-badge" aria-hidden="true">✦</span>
+          <span class="achievement-toast-copy"><b>ACHIEVEMENT UNLOCKED</b><strong id="achievement-toast-title"></strong><small id="achievement-toast-detail"></small></span>
+          <span class="achievement-toast-reward" id="achievement-toast-reward"></span>
+        </aside>
 
         <section class="screen screen--panel" id="screen-settings" aria-labelledby="settings-title" aria-hidden="true">
           <div class="panel-shell">
