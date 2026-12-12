@@ -1720,3 +1720,178 @@ button { color: inherit; }
 .game-shell.motion-off .result-stars span { animation: none; }
 .screen--machine[data-paused="true"] .machine-board *,
 .screen--machine[data-paused="true"] .tachometer-gauge { animation-play-state: paused !important; }
+
+.screen {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+.screen--menu { overflow-y: hidden; align-items: safe center; }
+.hero-copy {
+  max-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+.screen--machine { overflow: hidden; }
+.briefing-content,
+.instructions-content,
+.level-grid,
+.settings-content,
+.achievements-content {
+  overscroll-behavior-y: contain;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+.briefing-content,
+.instructions-content { overflow-x: hidden; overflow-y: auto; }
+.briefing-content { align-items: safe center; }
+.instructions-content,
+.settings-content { justify-content: safe center; }
+.level-grid { align-content: safe center; }
+
+.screen--machine .machine-shell {
+  grid-template-rows: 58px 214px minmax(180px, 1fr) 96px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+.screen--machine:is([data-level="3"], [data-level="4"], [data-level="5"]) .machine-shell {
+  grid-template-rows: 58px 214px minmax(180px, 1fr) 96px;
+}
+.machine-board { min-height: 180px; }
+
+.level-result,
+.level-pause {
+  align-content: safe center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+.level-result-card,
+.level-pause-card {
+  max-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+:is(
+  .screen,
+  .hero-copy,
+  .briefing-content,
+  .instructions-content,
+  .level-grid,
+  .settings-content,
+  .achievements-content,
+  .machine-shell,
+  .level-result,
+  .level-pause,
+  .level-result-card,
+  .level-pause-card
+) {
+  scrollbar-color: rgba(120, 157, 184, .55) rgba(9, 15, 23, .35);
+  scrollbar-width: thin;
+}
+:is(
+  .screen,
+  .hero-copy,
+  .briefing-content,
+  .instructions-content,
+  .level-grid,
+  .settings-content,
+  .achievements-content,
+  .machine-shell,
+  .level-result,
+  .level-pause,
+  .level-result-card,
+  .level-pause-card
+)::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+:is(
+  .screen,
+  .hero-copy,
+  .briefing-content,
+  .instructions-content,
+  .level-grid,
+  .settings-content,
+  .achievements-content,
+  .machine-shell,
+  .level-result,
+  .level-pause,
+  .level-result-card,
+  .level-pause-card
+)::-webkit-scrollbar-track { background: rgba(9, 15, 23, .35); }
+:is(
+  .screen,
+  .hero-copy,
+  .briefing-content,
+  .instructions-content,
+  .level-grid,
+  .settings-content,
+  .achievements-content,
+  .machine-shell,
+  .level-result,
+  .level-pause,
+  .level-result-card,
+  .level-pause-card
+)::-webkit-scrollbar-thumb {
+  border: 2px solid rgba(9, 15, 23, .6);
+  border-radius: 8px;
+  background: rgba(120, 157, 184, .55);
+}
+:is(
+  .hero-copy,
+  .briefing-content,
+  .instructions-content,
+  .level-grid,
+  .settings-content,
+  .achievements-content,
+  .machine-shell,
+  .level-result-card,
+  .level-pause-card
+):focus-visible {
+  outline: 1px solid rgba(69, 217, 255, .55);
+  outline-offset: -2px;
+}
+
+@media (max-width: 820px) {
+  .screen--machine .machine-shell,
+  .screen--machine:is([data-level="3"], [data-level="4"], [data-level="5"]) .machine-shell {
+    grid-template-rows: 58px 190px minmax(180px, 1fr) 96px;
+  }
+}
+@media (max-width: 560px) {
+  .screen--machine .machine-shell,
+  .screen--machine:is([data-level="3"], [data-level="4"], [data-level="5"]) .machine-shell {
+    grid-template-rows: 54px 198px minmax(180px, 1fr) 105px;
+  }
+}
+@media (max-height: 600px) and (min-width: 561px) {
+  .screen--machine .machine-shell,
+  .screen--machine:is([data-level="3"], [data-level="4"], [data-level="5"]) .machine-shell {
+    grid-template-rows: 47px 157px minmax(180px, 1fr) 82px;
+  }
+}
+@media (max-height: 600px) and (max-width: 560px) {
+  .screen--machine .machine-shell,
+  .screen--machine:is([data-level="3"], [data-level="4"], [data-level="5"]) .machine-shell {
+    grid-template-rows: 50px 153px minmax(180px, 1fr) 98px;
+  }
+}
+@media (min-height: 601px) and (max-height: 800px) {
+  .hero-copy { padding-top: 10px; padding-bottom: 12px; }
+  .hero-title { margin-top: 14px; margin-bottom: 8px; }
+  .hero-description { margin-bottom: 16px; }
+}
