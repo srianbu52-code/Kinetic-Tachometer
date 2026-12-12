@@ -189,6 +189,7 @@
                 <div class="summary-overall" id="machine-overall-state" data-state="standby" role="status">
                   <i></i><strong id="machine-overall-label">STANDBY</strong>
                 </div>
+                <div class="summary-sync" id="machine-sync-status" role="status">SYNCHRONIZATION · WAITING</div>
                 <div class="summary-speed"><strong id="machine-rpm">000</strong><span>AVERAGE RPM</span></div>
                 <div class="summary-target"><span>GEAR RATIO</span><b id="machine-coupling-ratio">1:1</b><span>MAX 480 RPM</span></div>
                 <div class="machine-rpm-track" role="meter" aria-label="Average flywheel speed" aria-valuemin="0" aria-valuemax="480" aria-valuenow="0"><i id="machine-rpm-fill"></i></div>
@@ -218,16 +219,40 @@
                 <div class="gauge-limit">SAFE BAND <b id="gauge-b-limit">120—300 RPM</b></div>
                 <div class="gauge-status" id="gauge-b-status" data-state="idle"><i></i><b>IDLE</b></div>
               </article>
+              <article class="tachometer-gauge" id="gauge-c" data-zone="idle" aria-label="Flywheel C tachometer">
+                <header class="gauge-header"><h3>FLYWHEEL C</h3><span>DRIVE C</span></header>
+                <svg class="tachometer-dial" viewBox="0 0 200 200" role="meter" aria-label="Flywheel C RPM gauge, safe band 210 to 340 RPM, redline 420 RPM" aria-valuemin="0" aria-valuemax="480" aria-valuenow="0" aria-valuetext="000 RPM, idle">
+                  <circle class="gauge-well" cx="100" cy="100" r="91"/>
+                  <path id="gauge-c-track" class="gauge-track"/>
+                  <path id="gauge-c-idle-zone" class="gauge-zone gauge-zone--idle"/>
+                  <path id="gauge-c-safe-zone" class="gauge-zone gauge-zone--safe"/>
+                  <path id="gauge-c-warning-zone" class="gauge-zone gauge-zone--warning"/>
+                  <path id="gauge-c-critical-zone" class="gauge-zone gauge-zone--critical"/>
+                  <g id="gauge-c-minor-ticks" class="gauge-ticks gauge-ticks--minor"></g>
+                  <g id="gauge-c-major-ticks" class="gauge-ticks gauge-ticks--major"></g>
+                  <g id="gauge-c-labels" class="gauge-labels"></g>
+                  <g id="gauge-c-needle" class="gauge-needle" transform="rotate(-135 100 100)">
+                    <path d="M100 106 96 53 100 40 104 53Z" class="gauge-needle-blade"/>
+                    <path d="M100 103V46" class="gauge-needle-highlight"/>
+                    <circle cx="100" cy="100" r="10" class="gauge-needle-cap"/>
+                    <circle cx="100" cy="100" r="3" class="gauge-needle-pin"/>
+                  </g>
+                </svg>
+                <div class="gauge-readout"><strong id="gauge-c-rpm">000</strong><span>RPM</span></div>
+                <div class="gauge-limit">SAFE BAND <b id="gauge-c-limit">210—340 RPM</b></div>
+                <div class="gauge-status" id="gauge-c-status" data-state="idle"><i></i><b>IDLE</b></div>
+              </article>
             </div>
 
             <div class="machine-board">
-              <span class="machine-label machine-label--left">DRIVE A <b>PRIMARY FLYWHEEL</b></span>
-              <span class="machine-label machine-label--right">DRIVE B <b>SECONDARY FLYWHEEL</b></span>
+              <span class="machine-label machine-label--left"><span id="machine-label-left">DRIVE A</span> <b>PRIMARY FLYWHEEL</b></span>
+              <span class="machine-label machine-label--center" id="machine-label-center">DRIVE B <b>MIDDLE FLYWHEEL</b></span>
+              <span class="machine-label machine-label--right"><span id="machine-label-right">DRIVE B</span> <b id="machine-label-right-detail">SECONDARY FLYWHEEL</b></span>
               <div class="machine-alert" id="machine-alert" role="alert" aria-live="assertive" hidden><span>⚠</span><b>OVERLOAD</b><small>REDLINE EXCEEDED</small></div>
               <div class="gravity-wave" aria-hidden="true"></div>
               <svg id="machine-art" viewBox="0 0 1200 600" role="img" aria-labelledby="machine-art-title machine-art-description">
-                <title id="machine-art-title">Induction chamber twin-flywheel assembly</title>
-                <desc id="machine-art-description">Two rotating brass flywheels turn around blue and violet energy cores, linked by a central gear and drive shaft, with side-mounted wind turbines, directional wind streams, and a working crank arm.</desc>
+                <title id="machine-art-title">Induction chamber coupled flywheel assembly</title>
+                <desc id="machine-art-description">Three rotating brass flywheels turn around glowing energy cores, connected by two central gears and a shared drive shaft, with wind turbines, directional wind streams, and a working crank arm.</desc>
                 <defs>
                   <linearGradient id="machine-brass" x1="0" y1="0" x2="1" y2="1">
                     <stop offset="0" stop-color="#ffe2a0"/>
@@ -289,11 +314,25 @@
                     <circle r="4"/>
                   </g>
                 </g>
+                <g id="gravity-support-c" class="gravity-support" transform="translate(600 300)" aria-hidden="true">
+                  <g class="gravity-support-axis">
+                    <path class="gravity-support-strut" d="M0 -216V-148M0 148V216"/>
+                    <path class="gravity-support-brace" d="M-15 -210H15M-15 210H15"/>
+                    <circle class="gravity-support-bearing" cy="-164" r="5"/>
+                    <circle class="gravity-support-bearing" cy="164" r="5"/>
+                  </g>
+                </g>
                 <g id="wind-turbine-right" class="wind-turbine" transform="translate(1100 300)" aria-hidden="true">
                   <path class="wind-turbine-mast" d="M0 5V54M-10 54H10"/>
                   <g id="wind-turbine-right-rotor" class="wind-turbine-rotor" transform="rotate(0)">
                     <path d="M0 0V-29M0 0 25 14M0 0-25 14"/>
                     <circle r="4"/>
+                  </g>
+                </g>
+
+                <g id="wheel-center" transform="translate(600 300)">
+                  <g id="wheel-center-rotor" class="machine-rotor">
+                    <use id="wheel-center-use" href="#wheel-left" transform="translate(-350 -300)"/>
                   </g>
                 </g>
                 <g id="gravity-support-a" class="gravity-support" transform="translate(350 300)" aria-hidden="true">
@@ -403,6 +442,16 @@
                   <circle r="17" fill="url(#machine-idler-core)" stroke="#ffdda0" stroke-width="2"/>
                   <circle r="6" fill="#ecfaff" opacity=".9"/>
                 </g>
+                <g id="coupling-gear-secondary" transform="translate(800 300)">
+                  <g id="idler-rotor-secondary" class="idler-rotor" transform="rotate(0)">
+                    <path id="coupling-teeth-secondary" class="machine-gear-tooth" fill="url(#machine-brass-dark)" stroke="url(#machine-brass)" stroke-width="3"/>
+                    <circle r="78" fill="none" stroke="url(#machine-brass)" stroke-width="3"/>
+                    <circle r="51" fill="none" stroke="#c49a52" stroke-width="2"/>
+                    <path d="M0 -45 V-18 M0 18 V45 M-45 0 H-18 M18 0 H45 M-32 -32 -13 -13 M13 13 32 32 M32 -32 13 -13 M-13 13 -32 32" fill="none" stroke="url(#machine-brass)" stroke-width="8" stroke-linecap="round"/>
+                  </g>
+                  <circle r="17" fill="url(#machine-idler-core)" stroke="#ffdda0" stroke-width="2"/>
+                  <circle r="6" fill="#ecfaff" opacity=".9"/>
+                </g>
 
                 <g class="machine-sparks" aria-hidden="true">
                   <circle id="machine-spark-top" class="machine-spark machine-spark--blue" cx="600" cy="205" r="3"/>
@@ -425,7 +474,7 @@
                   <span class="control-key">A</span><strong>ACCELERATE</strong><small>80 RPM IMPULSE</small>
                 </button>
                 <button class="crank-control crank-control--stabilize" type="button" data-control="stabilize" aria-keyshortcuts="S" aria-pressed="false">
-                  <span class="control-key">S</span><strong>STABILIZE</strong><small>SAFE BAND</small>
+                  <span class="control-key">S</span><strong>STABILIZE</strong><small>8 SEC CYCLE</small>
                 </button>
                 <button class="crank-control crank-control--release" type="button" data-control="release" aria-keyshortcuts="D" aria-pressed="false">
                   <span class="control-key">D</span><strong>RELEASE PRESSURE</strong><small>CONTROLLED BRAKE</small>
@@ -487,7 +536,7 @@
                 </article>
                 <article class="instruction-card">
                   <span class="instruction-number">03</span><span class="instruction-glyph instruction-glyph--energy" aria-hidden="true">ϟ</span>
-                  <h3>OPERATE THE CRANK</h3><p>A adds torque to Drive A; the 1:1 gears transfer momentum to B. S balances both rotors in the 120–300 RPM safe band; D applies controlled braking. Every five valid crank actions rotate gravity clockwise and change bearing resistance. Watch the counter as wind shifts through gusts and lulls, and avoid the 420 RPM redline.</p>
+                  <h3>OPERATE THE CRANK</h3><p>A adds torque to Drive A and the shared gears transfer momentum through the active flywheels. Once the rotors approach their green bands, S engages an eight-second stabilizer to synchronize and hold their RPM; use A again to drive out of a lull. D applies controlled braking above a wheel's safe limit. Watch the wind warnings and avoid the 420 RPM redline. Level 3 adds Flywheel C, unstable wind traps, and fixed downward gravity.</p>
                 </article>
               </div>
               <div class="manual-note"><span class="status-dot"></span> CRANK KEYS // A ACCELERATE · S STABILIZE · D RELEASE PRESSURE</div>
@@ -522,15 +571,15 @@
               <article class="level-card level-card--locked" aria-label="Sector 03, locked">
                 <div class="level-card-top"><span class="level-number">03</span><span class="level-status" id="level-three-status">SEALED</span></div>
                 <div class="level-emblem" aria-hidden="true"><span>⌑</span></div>
-                <h3>VIOLET ENGINE</h3><p id="level-three-description">Complete Gear Pressure to unlock this sector.</p>
+                <h3>THE WIND TRAP</h3><p id="level-three-description">Complete Gear Pressure to unlock this sector.</p>
                 <div class="level-lock" id="level-three-lock"><span aria-hidden="true">▣</span> LOCKED</div>
-                <button class="level-open" id="level-three-open" type="button" data-action="level-three-unlocked" hidden>VIEW UNLOCK STATUS <span aria-hidden="true">→</span></button>
+                <button class="level-open" id="level-three-open" type="button" data-action="open-level-three-briefing" hidden>OPEN BRIEFING <span aria-hidden="true">→</span></button>
               </article>
-              <article class="level-card level-card--locked" aria-label="Sector 04, locked">
-                <div class="level-card-top"><span class="level-number">04</span><span class="level-status">SEALED</span></div>
+              <article class="level-card level-card--locked" id="level-four-card" aria-label="Sector 04, locked">
+                <div class="level-card-top"><span class="level-number">04</span><span class="level-status" id="level-four-status">SEALED</span></div>
                 <div class="level-emblem" aria-hidden="true"><span>⌑</span></div>
-                <h3>THE SINGULARITY</h3><p>Chamber sealed. Complete the first ignition to proceed.</p>
-                <div class="level-lock"><span aria-hidden="true">▣</span> LOCKED</div>
+                <h3>THE SINGULARITY</h3><p id="level-four-description">Complete The Wind Trap to unlock this sector.</p>
+                <div class="level-lock" id="level-four-lock"><span aria-hidden="true">▣</span> LOCKED</div>
               </article>
             </div>
           </div>
