@@ -549,6 +549,10 @@
   const feedbackReadout = stage.querySelector("#control-feedback");
   const feedbackText = stage.querySelector("#control-feedback b");
   const controlButtons = Array.from(stage.querySelectorAll(".crank-control"));
+  const stabilizerButton = controlButtons.find((button) => button.dataset.control === "stabilize");
+  const stabilizerCycleLabel = stage.querySelector("#stabilizer-cycle-label");
+  const stabilizerCycleProgress = stage.querySelector("#stabilizer-cycle-progress");
+  const stabilizerCycleFill = stage.querySelector("#stabilizer-cycle-fill");
   const tutorialHud = stage.querySelector("#tutorial-hud");
   const tutorialStepIndex = stage.querySelector("#tutorial-step-index");
   const tutorialStepName = stage.querySelector("#tutorial-step-name");
@@ -1238,7 +1242,6 @@
     mode: "inactive",
     tutorialStep: 1,
     windHintsShown: { gust: false, lull: false, trap: false },
-    gravityHintShown: false,
     eventHint: "",
     eventHintTone: "blue",
     eventHintUntil: 0,
@@ -1828,6 +1831,12 @@
       if (dangerHint) {
         updateText(feedbackText, dangerHint);
         feedbackReadout.dataset.tone = "orange";
+      } else if (physics.stabilizing) {
+        updateText(
+          feedbackText,
+          `STABILIZING · ${formatRpm(physics.stabilizationTargetRPM)} RPM TARGET · 8-SEC CYCLE`,
+        );
+        feedbackReadout.dataset.tone = "blue";
       } else if (
         showSurvival &&
         levelRun.eventHint &&
@@ -2099,7 +2108,6 @@
       mode: levelId === 1 ? "tutorial" : "await-safe",
       tutorialStep: 1,
       windHintsShown: { gust: false, lull: false, trap: false },
-      gravityHintShown: false,
       eventHint: "",
       eventHintTone: "blue",
       eventHintUntil: 0,
@@ -2384,11 +2392,11 @@
     gravity.directionIndex = (gravity.directionIndex + 1) % GRAVITY_DIRECTIONS.length;
     gravity.isShifting = true;
     audio.playGravityShift();
-    gravity.feedback = `GRAVITY SHIFT · ${GRAVITY_DIRECTIONS[gravity.directionIndex].label}`;
-    if (!levelRun.gravityHintShown) {
-      levelRun.gravityHintShown = true;
-      showGameplayHint("GRAVITY SHIFT: load changed direction; follow the arrow.", "violet");
-    }
+    gravity.feedback = `SHIFT · ${GRAVITY_DIRECTIONS[gravity.directionIndex].label} · S ON RPM DRIFT`;
+    showGameplayHint(
+      "GRAVITY SHIFT · FOLLOW THE ARROW; CLICK S ON RPM DRIFT FOR AN 8-SEC CORRECTION.",
+      "violet",
+    );
     machineBoard.classList.add("is-gravity-shifting");
     if (gravityEffectTimer) window.clearTimeout(gravityEffectTimer);
     gravityEffectTimer = window.setTimeout(() => {
@@ -2679,6 +2687,37 @@
       machineSvg.style.setProperty("--energy-glow", energyGlow);
     }
     updateControlAvailability();
+    renderStabilizerProgress();
+  }
+
+  function renderStabilizerProgress() {
+    if (
+      !(stabilizerButton instanceof HTMLButtonElement) ||
+      !(stabilizerCycleProgress instanceof HTMLElement) ||
+      !(stabilizerCycleFill instanceof HTMLElement)
+    ) return;
+
+    const active = physics.stabilizing;
+    const remaining = active ? physics.stabilizationSecondsRemaining : 0;
+    const elapsed = STABILIZATION_DURATION_SECONDS - remaining;
+    const progress = active ? clamp(elapsed / STABILIZATION_DURATION_SECONDS, 0, 1) : 0;
+    const elapsedSeconds = Math.floor(elapsed);
+    stabilizerButton.classList.toggle("is-running", active);
+    stabilizerCycleFill.style.transform = `scaleX(${progress})`;
+    updateAttribute(stabilizerCycleProgress, "aria-valuenow", String(active ? elapsedSeconds : 0));
+    updateAttribute(
+      stabilizerCycleProgress,
+      "aria-valuetext",
+      active
+        ? `${Math.ceil(remaining)} seconds remaining of the 8-second stabilization cycle`
+        : "Not active. Click once to start an 8-second RPM correction.",
+    );
+    if (stabilizerCycleLabel instanceof HTMLElement) {
+      updateText(
+        stabilizerCycleLabel,
+        active ? `ACTIVE · ${Math.ceil(remaining)} SEC LEFT` : "DRIFT · CLICK ONCE · 8 SEC",
+      );
+    }
   }
 
   function updateRotors(deltaSeconds) {
@@ -2980,8 +3019,8 @@
       physics.stabilizing = true;
       physics.hasBeenDriven = true;
       message = needsTorque
-        ? `LOW RPM · USE ACCELERATE FIRST · HOLDING ${formatRpm(physics.stabilizationTargetRPM)} RPM`
-        : `STABILIZING · COUPLED TARGET ${formatRpm(physics.stabilizationTargetRPM)} RPM`;
+        ? `STABILIZATION STARTED · LOW RPM · USE A TO RAISE · ${formatRpm(physics.stabilizationTargetRPM)} RPM TARGET`
+        : `STABILIZATION STARTED · ${formatRpm(physics.stabilizationTargetRPM)} RPM TARGET`;
       tone = "blue";
     } else if (action === "release") {
       physics.stabilizing = false;
@@ -3283,13 +3322,9 @@
       return;
     }
     if (actionName === "next-level") {
-      openLevelSelect(levelRun.id === 1
-        ? "SECTOR 02 · GEAR PRESSURE IS NOW AVAILABLE FROM THIS DIRECTORY."
-        : levelRun.id === 2
-          ? "SECTOR 03 · THE WIND TRAP IS UNLOCKED AND READY."
-          : levelRun.id === 3
-            ? "SECTOR 04 · GRAVITY SHIFT IS UNLOCKED AND READY."
-            : "SECTOR 05 · THE KINETIC CORE IS UNLOCKED. THIS IS THE FINAL SECTOR.");
+      if (levelRun.mode !== "complete" || levelRun.id >= 5) return;
+      beginLevel(levelRun.id + 1);
+      showScreen("machine");
       return;
     }
     if (actionName === "level-select") {
