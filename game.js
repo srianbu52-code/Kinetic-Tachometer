@@ -558,7 +558,8 @@
   const resultMenuButton = stage.querySelector("#result-main-menu");
   const levelsNotice = stage.querySelector("#levels-notice");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const settings = { motion: !reducedMotion, particles: true };
+  const settings = { motion: !reducedMotion, particles: true, music: true, soundEffects: true };
+  const audio = createAudioSystem(settings);
   const RPM_LIMITS = { min: 0, max: 480, warning: 360, stall: 50 };
   const LEVEL_ONE_SURVIVAL_SECONDS = 30;
   const LEVEL_TWO_SURVIVAL_SECONDS = 45;
@@ -583,6 +584,348 @@
     right: { safeMin: 120, safeMax: 300, redline: 420 },
     center: { safeMin: 120, safeMax: 300, redline: 420 },
   };
+
+  function createAudioSystem(preferences) {
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    const voices = new Set();
+    const lastSoundTimes = new Map();
+    let audioContext = null;
+    let masterGain = null;
+    let musicBus = null;
+    let soundBus = null;
+    let userInteracted = false;
+    let resumePending = false;
+    let musicSources = [];
+    let musicNoteTimer = 0;
+    let musicRun = 0;
+    let musicStep = 0;
+    let machineActive = false;
+    let machineLoop = null;
+    let activeSoundVoices = 0;
+    let lastMachinePitchUpdate = 0;
+    let overloadWarningActive = false;
+    let stallWarningActive = false;
+    let gravityWarningActive = false;
+
+    function initialize() {
+      if (!AudioContextConstructor) return false;
+      if (audioContext) return true;
+
+      audioContext = new AudioContextConstructor();
+      masterGain = audioContext.createGain();
+      masterGain.gain.value = 0.76;
+      musicBus = audioContext.createGain();
+      musicBus.gain.value = 0;
+      soundBus = audioContext.createGain();
+      soundBus.gain.value = 0.68;
+      musicBus.connect(masterGain);
+      soundBus.connect(masterGain);
+      masterGain.connect(audioContext.destination);
+      return true;
+    }
+
+    function removeVoice(voice) {
+      voices.delete(voice);
+      if (voice.isSoundEffect) activeSoundVoices = Math.max(0, activeSoundVoices - 1);
+      voice.source.disconnect();
+      voice.envelope.disconnect();
+      for (const node of voice.extraNodes) node.disconnect();
+    }
+
+    function trackVoice(source, envelope, bus, extraNodes = []) {
+      const voice = { source, envelope, extraNodes, bus, isSoundEffect: bus === soundBus };
+      voices.add(voice);
+      if (voice.isSoundEffect) activeSoundVoices += 1;
+      source.addEventListener("ended", () => removeVoice(voice), { once: true });
+      return voice;
+    }
+
+    function stopVoicesForBus(bus) {
+      for (const voice of [...voices]) {
+        if (voice.bus !== bus) continue;
+        voice.source.stop();
+      }
+    }
+
+    function canPlaySound(key, cooldownSeconds) {
+      if (
+        !audioContext ||
+        audioContext.state !== "running" ||
+        !userInteracted ||
+        !preferences.soundEffects ||
+        activeSoundVoices >= 4
+      ) return false;
+
+      const now = audioContext.currentTime;
+      if (now - (lastSoundTimes.get(key) ?? -Infinity) < cooldownSeconds) return false;
+      lastSoundTimes.set(key, now);
+      return true;
+    }
+
+    function playTone(key, frequency, endFrequency, duration, volume, waveform, cooldownSeconds, bus = soundBus) {
+      if (!audioContext || audioContext.state !== "running") return false;
+      if (bus === soundBus && !canPlaySound(key, cooldownSeconds)) return false;
+      if (bus === musicBus && (!userInteracted || !preferences.music)) return false;
+
+      const now = audioContext.currentTime;
+      const oscillator = audioContext.createOscillator();
+      const envelope = audioContext.createGain();
+      oscillator.type = waveform;
+      oscillator.frequency.setValueAtTime(frequency, now);
+      oscillator.frequency.exponentialRampToValueAtTime(Math.max(1, endFrequency), now + duration);
+      envelope.gain.setValueAtTime(0.0001, now);
+      envelope.gain.exponentialRampToValueAtTime(volume, now + Math.min(0.035, duration * 0.2));
+      envelope.gain.setValueAtTime(volume, now + duration * 0.55);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      oscillator.connect(envelope);
+      envelope.connect(bus);
+      trackVoice(oscillator, envelope, bus);
+      oscillator.start(now);
+      oscillator.stop(now + duration + 0.01);
+      return true;
+    }
+
+    function playNoise(key, duration, startCutoff, endCutoff, volume, cooldownSeconds) {
+      if (!audioContext || !canPlaySound(key, cooldownSeconds)) return false;
+      const now = audioContext.currentTime;
+      const frameCount = Math.ceil(audioContext.sampleRate * duration);
+      const buffer = audioContext.createBuffer(1, frameCount, audioContext.sampleRate);
+      const samples = buffer.getChannelData(0);
+      for (let index = 0; index < frameCount; index += 1) {
+        samples[index] = Math.random() * 2 - 1;
+      }
+
+      const source = audioContext.createBufferSource();
+      const filter = audioContext.createBiquadFilter();
+      const envelope = audioContext.createGain();
+      source.buffer = buffer;
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(startCutoff, now);
+      filter.frequency.exponentialRampToValueAtTime(endCutoff, now + duration);
+      envelope.gain.setValueAtTime(0.0001, now);
+      envelope.gain.exponentialRampToValueAtTime(volume, now + Math.min(0.05, duration * 0.2));
+      envelope.gain.setValueAtTime(volume, now + duration * 0.42);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      source.connect(filter);
+      filter.connect(envelope);
+      envelope.connect(soundBus);
+      trackVoice(source, envelope, soundBus, [filter]);
+      source.start(now);
+      source.stop(now + duration + 0.01);
+      return true;
+    }
+
+    function stopMusic() {
+      musicRun += 1;
+      if (musicNoteTimer) window.clearTimeout(musicNoteTimer);
+      musicNoteTimer = 0;
+      if (musicBus && audioContext) {
+        musicBus.gain.cancelScheduledValues(audioContext.currentTime);
+        musicBus.gain.setValueAtTime(0, audioContext.currentTime);
+        stopVoicesForBus(musicBus);
+      }
+      for (const source of musicSources) source.stop();
+      musicSources = [];
+    }
+
+    function scheduleMusicNote(run) {
+      if (run !== musicRun || !preferences.music || audioContext?.state !== "running") return;
+      const melody = [110, 164.81, 220, 196, 146.83, 220, 246.94, 164.81];
+      const frequency = melody[musicStep % melody.length];
+      playTone(`music-${run}-${musicStep}`, frequency, frequency * 1.08, 0.82, 0.045, "sine", 0, musicBus);
+      musicStep += 1;
+      musicNoteTimer = window.setTimeout(() => scheduleMusicNote(run), 1750);
+    }
+
+    function startMusic() {
+      if (!userInteracted || !preferences.music || musicSources.length || audioContext?.state !== "running") return;
+      const now = audioContext.currentTime;
+      musicBus.gain.cancelScheduledValues(now);
+      musicBus.gain.setTargetAtTime(0.32, now, 0.8);
+      for (const [frequency, waveform, volume] of [
+        [55, "sine", 0.18],
+        [82.41, "triangle", 0.055],
+      ]) {
+        const oscillator = audioContext.createOscillator();
+        const envelope = audioContext.createGain();
+        oscillator.type = waveform;
+        oscillator.frequency.value = frequency;
+        envelope.gain.value = volume;
+        oscillator.connect(envelope);
+        envelope.connect(musicBus);
+        oscillator.start(now);
+        musicSources.push(oscillator);
+      }
+      musicStep = 0;
+      musicRun += 1;
+      scheduleMusicNote(musicRun);
+    }
+
+    function stopMachineLoop() {
+      if (!machineLoop) return;
+      for (const oscillator of machineLoop.oscillators) {
+        oscillator.stop();
+        oscillator.disconnect();
+      }
+      machineLoop.filter.disconnect();
+      machineLoop.envelope.disconnect();
+      machineLoop = null;
+    }
+
+    function startMachineLoop() {
+      if (!machineActive || !userInteracted || !preferences.soundEffects || machineLoop || audioContext?.state !== "running") return;
+      const filter = audioContext.createBiquadFilter();
+      const envelope = audioContext.createGain();
+      const spindle = audioContext.createOscillator();
+      const bearing = audioContext.createOscillator();
+      filter.type = "lowpass";
+      filter.frequency.value = 700;
+      envelope.gain.value = 0.11;
+      spindle.type = "sawtooth";
+      bearing.type = "sine";
+      spindle.frequency.value = 55;
+      bearing.frequency.value = 34;
+      spindle.connect(filter);
+      bearing.connect(filter);
+      filter.connect(envelope);
+      envelope.connect(soundBus);
+      spindle.start();
+      bearing.start();
+      machineLoop = {
+        oscillators: [spindle, bearing],
+        filter,
+        envelope,
+        nextGearTick: audioContext.currentTime + 0.7,
+      };
+    }
+
+    function syncPlayback() {
+      if (!userInteracted || !initialize()) return;
+      if (audioContext.state !== "running") {
+        if (resumePending) return;
+        resumePending = true;
+        audioContext.resume().then(() => {
+          resumePending = false;
+          if (audioContext.state === "running") syncPlayback();
+          else console.warn("Kinetic Tachometer audio remains suspended by the browser.");
+        }).catch((error) => {
+          resumePending = false;
+          console.error("Kinetic Tachometer audio could not resume.", error);
+        });
+        return;
+      }
+      if (preferences.music) startMusic();
+      else stopMusic();
+      if (machineActive && preferences.soundEffects) startMachineLoop();
+      else {
+        stopMachineLoop();
+        if (!preferences.soundEffects) stopVoicesForBus(soundBus);
+      }
+    }
+
+    function unlock() {
+      userInteracted = true;
+      syncPlayback();
+    }
+
+    function playEffect(name) {
+      if (name === "accelerate") {
+        playTone(name, 245, 465, 0.18, 0.065, "triangle", 0.16);
+      } else if (name === "stabilize") {
+        playTone(name, 430, 590, 0.26, 0.048, "sine", 0.18);
+      } else if (name === "release") {
+        playNoise(name, 0.3, 1000, 170, 0.04, 0.18);
+      } else if (name === "overload") {
+        playTone(name, 680, 390, 0.28, 0.085, "sawtooth", 1.8);
+      } else if (name === "stall") {
+        playTone(name, 170, 78, 0.36, 0.075, "triangle", 1.8);
+      } else if (name === "gravity-warning") {
+        playTone(name, 540, 780, 0.2, 0.045, "sine", 1);
+      } else if (name === "gravity-shift") {
+        playTone(name, 150, 360, 0.42, 0.07, "triangle", 0.7);
+        playNoise(`${name}-field`, 0.38, 250, 850, 0.025, 0.7);
+      } else if (name === "wind-gust") {
+        playNoise(name, 0.58, 700, 180, 0.035, 1.5);
+      } else if (name === "wind-lull") {
+        playNoise(name, 0.48, 350, 75, 0.028, 1.5);
+      } else if (name === "gear-tick") {
+        playTone(name, 310, 185, 0.055, 0.022, "triangle", 0.8);
+      } else if (name === "complete") {
+        for (const [index, frequency] of [392, 523.25, 659.25].entries()) {
+          playTone(`${name}-${index}`, frequency, frequency * 1.04, 0.58, 0.055, "sine", 2);
+        }
+      } else if (name === "game-over") {
+        playTone(name, 245, 82, 0.72, 0.075, "triangle", 2);
+      }
+    }
+
+    function updateMachine(rpms) {
+      if (!machineActive || !preferences.soundEffects || !audioContext || audioContext.state !== "running") return;
+      startMachineLoop();
+      if (!machineLoop) return;
+      const now = audioContext.currentTime;
+      const averageRPM = rpms.reduce((sum, rpm) => sum + rpm, 0) / Math.max(1, rpms.length);
+      if (now - lastMachinePitchUpdate >= 0.12) {
+        const rotationFrequency = 42 + averageRPM * 0.72;
+        machineLoop.oscillators[0].frequency.setTargetAtTime(rotationFrequency, now, 0.1);
+        machineLoop.oscillators[1].frequency.setTargetAtTime(rotationFrequency * 0.62, now, 0.1);
+        lastMachinePitchUpdate = now;
+      }
+      if (now >= machineLoop.nextGearTick) {
+        playEffect("gear-tick");
+        machineLoop.nextGearTick = now + 0.95;
+      }
+    }
+
+    function updateWarnings(mode, rpms, safeMaximums, gravityActionCount, hasBeenDriven, stallThreshold) {
+      if (!machineActive || mode === "tutorial" || mode === "inactive") return;
+      const inPlay = mode === "await-safe" || mode === "survival";
+      if (!inPlay) return;
+
+      const overloaded = rpms.some((rpm, index) => rpm >= safeMaximums[index]);
+      if (overloaded && !overloadWarningActive) playEffect("overload");
+      if (overloaded) overloadWarningActive = true;
+      else if (rpms.every((rpm, index) => rpm < safeMaximums[index] - 18)) overloadWarningActive = false;
+
+      const stalling = hasBeenDriven && rpms.some((rpm) => rpm <= stallThreshold + 18);
+      if (stalling && !stallWarningActive) playEffect("stall");
+      if (stalling) stallWarningActive = true;
+      else if (rpms.every((rpm) => rpm > stallThreshold + 38)) stallWarningActive = false;
+
+      if (gravityActionCount === 4 && !gravityWarningActive) playEffect("gravity-warning");
+      gravityWarningActive = gravityActionCount === 4;
+    }
+
+    function resetGameplay() {
+      overloadWarningActive = false;
+      stallWarningActive = false;
+      gravityWarningActive = false;
+      lastMachinePitchUpdate = 0;
+    }
+
+    return {
+      unlock,
+      sync: syncPlayback,
+      setMachineActive(active) {
+        machineActive = active;
+        syncPlayback();
+      },
+      resetGameplay,
+      updateMachine,
+      updateWarnings,
+      playControl: playEffect,
+      playWind(phase) {
+        if (phase === "gust") playEffect("wind-gust");
+        if (phase === "lull") playEffect("wind-lull");
+      },
+      playGravityShift() {
+        playEffect("gravity-shift");
+      },
+      playOutcome(completed) {
+        playEffect(completed ? "complete" : "game-over");
+      },
+    };
+  }
   const LEVEL_CONFIGS = {
     1: {
       id: 1,
@@ -1203,6 +1546,8 @@
 
   function displayLevelResult(completed) {
     const config = getActiveLevelConfig();
+    audio.setMachineActive(false);
+    audio.playOutcome(completed);
     isPaused = false;
     pauseOverlay.hidden = true;
     pauseButton.setAttribute("aria-pressed", "false");
@@ -1374,6 +1719,7 @@
   function beginLevel(levelId) {
     const config = LEVEL_CONFIGS[levelId];
     if (!config) throw new Error(`Unknown Kinetic Tachometer level: ${levelId}`);
+    audio.resetGameplay();
     for (const timer of [cooldownTimer, effectTimer, pressTimer, gravityEffectTimer, gravityFeedbackTimer]) {
       if (timer) window.clearTimeout(timer);
     }
@@ -1455,6 +1801,7 @@
     wind.phase = phase;
     wind.phaseElapsedSeconds = 0;
     if (phase === "recovering") wind.recoveryStartIntensity = wind.intensity;
+    audio.playWind(phase);
   }
 
   function getWindPhaseDuration(phase) {
@@ -1640,6 +1987,7 @@
     gravity.actionCount = 0;
     gravity.directionIndex = (gravity.directionIndex + 1) % GRAVITY_DIRECTIONS.length;
     gravity.isShifting = true;
+    audio.playGravityShift();
     gravity.feedback = `GRAVITY SHIFT · ${GRAVITY_DIRECTIONS[gravity.directionIndex].label}`;
     machineBoard.classList.add("is-gravity-shifting");
     if (gravityEffectTimer) window.clearTimeout(gravityEffectTimer);
@@ -2115,6 +2463,18 @@
       }
       if (settings.motion) updateRotors(deltaSeconds);
     }
+    const activeWheels = getActiveWheels();
+    const wheelLimits = getWheelLimits();
+    const rpmValues = activeWheels.map((wheel) => flywheelSpeed[wheel.rpmKey]);
+    audio.updateMachine(rpmValues);
+    audio.updateWarnings(
+      levelRun.mode,
+      rpmValues,
+      activeWheels.map((wheel) => wheelLimits[wheel.limitKey].safeMax),
+      gravity.actionCount,
+      physics.hasBeenDriven,
+      RPM_LIMITS.stall,
+    );
     renderMachineState();
     renderLevelHUD();
     machineFrameId = window.requestAnimationFrame(runMachineFrame);
@@ -2196,6 +2556,7 @@
     }
 
     levelRun.acceptedActions += 1;
+    audio.playControl(action);
     advanceTutorialAfterAction(action);
     recordGravityAction();
     const label = button.querySelector("strong");
@@ -2262,6 +2623,7 @@
       const value = toggle.querySelector("b");
       if (value) value.textContent = enabled ? "ON" : "OFF";
     }
+    audio.sync();
   }
 
   function showScreen(name) {
@@ -2286,6 +2648,7 @@
     }
     if (name === "machine") startMachineLoop();
     else stopMachineLoop();
+    audio.setMachineActive(name === "machine" && !isPaused);
 
     const heading = next.querySelector("h1, h2");
     if (heading instanceof HTMLElement) {
@@ -2311,6 +2674,7 @@
       machineShell.inert = true;
       machineScreen.dataset.paused = "true";
       pauseButton.setAttribute("aria-pressed", "true");
+      audio.setMachineActive(false);
       updateControlAvailability();
       pauseResumeButton.focus({ preventScroll: true });
       return;
@@ -2322,6 +2686,7 @@
     machineShell.inert = false;
     delete machineScreen.dataset.paused;
     pauseButton.setAttribute("aria-pressed", "false");
+    audio.setMachineActive(machineScreen.classList.contains("is-active"));
     updateControlAvailability();
     pauseButton.focus({ preventScroll: true });
   }
@@ -2478,16 +2843,32 @@
     }
 
     const settingName = control.dataset.setting;
-    if (settingName === "motion" || settingName === "particles") {
+    if (settingName && Object.prototype.hasOwnProperty.call(settings, settingName)) {
       settings[settingName] = !settings[settingName];
       control.setAttribute("aria-pressed", String(settings[settingName]));
-      const value = control.querySelector("b");
-      if (value) value.textContent = settings[settingName] ? "ON" : "OFF";
       applySettings();
 
       const status = stage.querySelector(".settings-note");
-      if (status) status.textContent = `${settingName === "motion" ? "FLYWHEEL MOTION" : "ENERGY PARTICLES"} ${settings[settingName] ? "ENABLED" : "DISABLED"}.`;
+      const settingLabels = {
+        motion: "FLYWHEEL MOTION",
+        particles: "ENERGY PARTICLES",
+        music: "BACKGROUND MUSIC",
+        soundEffects: "SOUND EFFECTS",
+      };
+      if (status) status.textContent = `${settingLabels[settingName]} ${settings[settingName] ? "ENABLED" : "DISABLED"}.`;
     }
+  });
+
+  function unlockAudioAfterInput() {
+    audio.unlock();
+    document.removeEventListener("pointerdown", unlockAudioAfterInput, true);
+    document.removeEventListener("keydown", unlockAudioAfterInput, true);
+  }
+
+  document.addEventListener("pointerdown", unlockAudioAfterInput, true);
+  document.addEventListener("keydown", unlockAudioAfterInput, true);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") audio.sync();
   });
 
   document.querySelector(".landing-header .brand")?.addEventListener("click", (event) => {

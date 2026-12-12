@@ -692,7 +692,7 @@ button { color: inherit; }
 .level-open span { color: var(--blue); font-size: 15px; }
 .level-lock { justify-content: center; gap: 8px; border-color: rgba(148, 163, 179, .16); background: rgba(95, 106, 118, .06); color: #788493; cursor: default; }
 
-.settings-content { width: min(100%, 700px); margin: 0 auto; }
+.settings-content { width: min(100%, 700px); margin: 0 auto; overflow-y: auto; overscroll-behavior: contain; }
 .settings-list { border-top: 1px solid rgba(167, 193, 214, .15); }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 82px; border-bottom: 1px solid rgba(167, 193, 214, .15); }
 .setting-row h3 { margin: 0 0 5px; color: #dce5eb; font-family: "Barlow Condensed", sans-serif; font-size: 17px; letter-spacing: .12em; }
