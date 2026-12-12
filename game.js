@@ -601,7 +601,7 @@
   const TUTORIAL_STEPS = [
     { name: "UNDERSTAND THE MACHINE" },
     { name: "LEARN ACCELERATION" },
-    { name: "LEARN STABILIZATION" },
+    { name: "RPM DRIFT? S ONCE · SAFE-RPM CORRECTION · 8 SEC" },
     { name: "LEARN PRESSURE RELEASE" },
   ];
   const GRAVITY_ACTIONS_PER_SHIFT = 5;
@@ -1736,7 +1736,7 @@
       const hints = [
         "A + B LINK 1:1 · SAFE 120–300 RPM.",
         "PRESS A · DRIVE BOTH INTO GREEN.",
-        "PRESS S · BALANCE BOTH IN GREEN.",
+        "CLICK S ONCE · STEER BOTH TOWARD SAFE RPM FOR 8 SEC.",
         pressureRequired
           ? "PRESS D · BRAKE HIGH RPM, AVOID STALL."
           : "PRESS A PAST 300, THEN PRESS D.",
@@ -2343,7 +2343,8 @@
 
   function renderGravityState() {
     const direction = GRAVITY_DIRECTIONS[gravity.directionIndex];
-    const fixedDown = levelRun.id === 3;
+    const rotatingGravity = usesRotatingGravity();
+    const fixedDown = !rotatingGravity;
     const phase = gravity.isShifting
       ? "shift"
       : gravity.actionCount === GRAVITY_ACTIONS_PER_SHIFT - 1
@@ -2351,11 +2352,15 @@
         : "steady";
     const countLabel = fixedDown
       ? "FIXED"
-      : usesRotatingGravity() && gravity.isShifting && gravity.actionCount === 0
+      : rotatingGravity && gravity.isShifting && gravity.actionCount === 0
         ? `${GRAVITY_ACTIONS_PER_SHIFT}/${GRAVITY_ACTIONS_PER_SHIFT}`
         : `${gravity.actionCount}/${GRAVITY_ACTIONS_PER_SHIFT}`;
+    const completedActions = rotatingGravity && gravity.isShifting && gravity.actionCount === 0
+      ? GRAVITY_ACTIONS_PER_SHIFT
+      : gravity.actionCount;
     gravityWidget.dataset.direction = direction.key;
     gravityWidget.dataset.phase = fixedDown ? "steady" : phase;
+    gravityCounterReadout.hidden = !rotatingGravity;
     machineBoard.dataset.gravity = direction.key;
     machineSvg.dataset.gravity = direction.key;
     gravityFrame.style.transform = `rotate(${direction.rotation}deg)`;
@@ -2363,11 +2368,19 @@
       support.style.transform = `rotate(${direction.rotation}deg)`;
     }
     gravityArrow.style.transform = `rotate(${direction.rotation}deg)`;
-    gravityCounterReadout.setAttribute(
+    updateAttribute(
+      gravityWidget,
       "aria-label",
       fixedDown
-        ? "Gravity is fixed downward for this level"
-        : `${usesRotatingGravity() && gravity.isShifting && gravity.actionCount === 0 ? GRAVITY_ACTIONS_PER_SHIFT : gravity.actionCount} of ${GRAVITY_ACTIONS_PER_SHIFT} valid actions${phase === "incoming" ? "; gravity shift incoming" : gravity.isShifting ? "; gravity shifted" : ""}`,
+        ? "Gravity direction, fixed downward"
+        : "Gravity direction and valid crank actions until the next rotation",
+    );
+    updateAttribute(
+      gravityCounterReadout,
+      "aria-label",
+      fixedDown
+        ? "Gravity rotation counter unavailable because gravity is fixed downward"
+        : `${completedActions} of ${GRAVITY_ACTIONS_PER_SHIFT} valid crank actions${gravity.isShifting ? "; gravity is rotating" : " until gravity rotates"}${phase === "incoming" ? "; shift incoming" : ""}`,
     );
     updateText(gravityDirectionReadout, fixedDown ? "DOWN" : direction.label);
     updateText(gravityCounterReadout, countLabel);
@@ -2392,9 +2405,9 @@
     gravity.directionIndex = (gravity.directionIndex + 1) % GRAVITY_DIRECTIONS.length;
     gravity.isShifting = true;
     audio.playGravityShift();
-    gravity.feedback = `SHIFT · ${GRAVITY_DIRECTIONS[gravity.directionIndex].label} · S ON RPM DRIFT`;
+    gravity.feedback = `SHIFT · ${GRAVITY_DIRECTIONS[gravity.directionIndex].label} · S CORRECTS RPM DRIFT`;
     showGameplayHint(
-      "GRAVITY SHIFT · FOLLOW THE ARROW; CLICK S ON RPM DRIFT FOR AN 8-SEC CORRECTION.",
+      "GRAVITY SHIFT · FOLLOW ARROW; S STEERS RPM TOWARD SAFE TARGET FOR 8 SEC.",
       "violet",
     );
     machineBoard.classList.add("is-gravity-shifting");

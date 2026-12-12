@@ -167,7 +167,7 @@
               </article>
 
               <div class="machine-summary">
-                <div class="gravity-system" id="gravity-system" data-direction="down" data-phase="steady" role="group" aria-label="Gravity direction and crank action counter">
+                <div class="gravity-system" id="gravity-system" data-direction="down" data-phase="steady" role="group" aria-label="Gravity direction, fixed downward">
                   <span class="gravity-compass" aria-hidden="true">
                     <svg viewBox="0 0 24 24" focusable="false">
                       <circle cx="12" cy="12" r="10.5"/>
@@ -175,7 +175,7 @@
                     </svg>
                   </span>
                   <span class="gravity-direction"><small>GRAVITY</small><strong id="gravity-direction">DOWN</strong></span>
-                  <span class="gravity-counter" id="gravity-counter" aria-label="0 of 5 valid actions">0/5</span>
+                  <span class="gravity-counter" id="gravity-counter" title="Accepted crank actions until gravity rotates; this is not the stabilizer timer" aria-label="Gravity rotation counter unavailable because gravity is fixed downward" hidden>0/5</span>
                   <span class="gravity-feedback" id="gravity-feedback" aria-live="polite" aria-atomic="true">FIELD STABLE</span>
                 </div>
                 <div class="wind-system" id="wind-system" data-state="normal" aria-label="Wind system status">
@@ -730,7 +730,7 @@
                 <button class="crank-control crank-control--accelerate" type="button" data-control="accelerate" aria-keyshortcuts="A" aria-pressed="false">
                   <span class="control-key">A</span><strong>ACCELERATE</strong><small>80 RPM IMPULSE</small>
                 </button>
-                <button class="crank-control crank-control--stabilize" type="button" data-control="stabilize" aria-label="Stabilize RPM drift. Click once to start an eight-second correction; do not hold." aria-keyshortcuts="S" aria-pressed="false">
+                <button class="crank-control crank-control--stabilize" type="button" data-control="stabilize" aria-label="Stabilize RPM drift. Click once, do not hold. For eight seconds, steer flywheels toward a shared safe-RPM target. On three-wheel levels, accelerate first if average RPM is far below the safe band." aria-keyshortcuts="S" aria-pressed="false">
                   <span class="control-key">S</span><strong>STABILIZE</strong><small id="stabilizer-cycle-label">DRIFT · CLICK ONCE · 8 SEC</small>
                   <span class="stabilize-progress" id="stabilizer-cycle-progress" role="progressbar" aria-label="Stabilizer cycle progress" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0" aria-valuetext="Not active. Click once to start an 8-second RPM correction."><i id="stabilizer-cycle-fill"></i></span>
                 </button>
@@ -812,9 +812,10 @@
                 <article class="instruction-card">
                   <span class="instruction-number">03</span><span class="instruction-glyph instruction-glyph--energy" aria-hidden="true">ϟ</span>
                   <h3>OPERATE THE CRANK</h3>
-                  <p><b>A · ACCELERATE</b> adds RPM. <b>S · STABILIZE</b> is a single click that starts an eight-second RPM correction; use it when speeds drift, especially during gravity shifts. Do not hold the button. <b>D · RELEASE PRESSURE</b> brakes wheels above their safe maximum.</p>
+                  <p><b>A · ACCELERATE</b> adds RPM. <b>D · RELEASE PRESSURE</b> brakes wheels above their safe maximum.</p>
+                  <p><b>S · STABILIZE</b> is one click, not a hold. For eight seconds it steers active flywheels toward a shared safe-RPM target to counter drift. Use it when speeds stray from green. In three-wheel levels, if the average is far below the safe band, press A first; S steadies the current RPM rather than accelerating from idle.</p>
                   <p><b>GREEN</b> is each wheel's safe band. <b>AMBER</b> is above safe RPM; use D. <b>RED at 420 RPM</b> is the redline; avoid it.</p>
-                  <p>Gusts add wind drive; lulls reduce it, so RPM may fall. Wind traps swing the load quickly. In gravity levels, follow the arrow: direction changes every five valid crank actions.</p>
+                  <p>Gusts add wind drive; lulls reduce it, so RPM may fall. Wind traps swing the load quickly. In Levels 4 and 5, the 0/5 counter counts accepted crank actions (A, S, or D) until gravity rotates; it is not the stabilizer timer. Follow the arrow and click S once if RPM drifts from green.</p>
                   <p>Press PAUSE or P to stop the physics and survival timer. Use HELP during a level to reopen this guide.</p>
                 </article>
               </div>

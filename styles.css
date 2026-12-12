@@ -1254,7 +1254,7 @@ button { color: inherit; }
 .control-hint kbd { min-width: 14px; padding: 1px 3px; border: 1px solid rgba(148, 173, 194, .25); color: #a7b6c4; font-family: inherit; font-size: 7px; text-align: center; }
 .tutorial-hud { display: flex; align-items: center; gap: 9px; width: 100%; min-width: 0; }
 .tutorial-step-index { color: #69dfff; font-size: 7px; font-weight: 700; letter-spacing: .1em; white-space: nowrap; }
-.tutorial-step-name { overflow: hidden; color: #c3d1df; font-size: 7px; font-weight: 700; letter-spacing: .1em; text-overflow: ellipsis; white-space: nowrap; }
+.tutorial-step-name { flex: 1; min-width: 0; overflow: hidden; color: #c3d1df; font-size: 7px; font-weight: 700; letter-spacing: .1em; text-overflow: ellipsis; white-space: nowrap; }
 .tutorial-next { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 16px; margin-left: auto; padding: 0 7px; border: 1px solid rgba(230, 183, 95, .5); background: rgba(230, 183, 95, .1); color: #efd18d; cursor: pointer; font-size: 6px; font-weight: 700; letter-spacing: .1em; white-space: nowrap; }
 .tutorial-next span { color: var(--blue); font-size: 11px; }
 .tutorial-next:hover, .tutorial-next:focus-visible { border-color: var(--blue); color: #effaff; box-shadow: 0 0 12px rgba(69, 217, 255, .16); }
@@ -1455,6 +1455,7 @@ button { color: inherit; }
 .gravity-direction small { color: #788da2; font-size: 5px; font-weight: 700; letter-spacing: .16em; }
 .gravity-direction strong { color: #d3efff; font-family: "Barlow Condensed", sans-serif; font-size: 9px; letter-spacing: .12em; }
 .gravity-counter { padding: 3px 5px; border: 1px solid rgba(135, 157, 189, .24); color: #c2d5e7; font-size: 7px; font-weight: 700; letter-spacing: .08em; white-space: nowrap; }
+.gravity-counter[hidden] { display: none; }
 .gravity-feedback { justify-self: end; overflow: hidden; color: #75c9e6; font-size: 6px; font-weight: 700; letter-spacing: .12em; text-overflow: ellipsis; white-space: nowrap; }
 .gravity-system[data-direction="left"] { border-color: rgba(115, 145, 255, .3); color: #9ab2ff; }
 .gravity-system[data-direction="up"] { border-color: rgba(168, 126, 255, .32); color: #c4a0ff; }
