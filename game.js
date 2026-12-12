@@ -15,6 +15,9 @@
   }
 
   const TAU = Math.PI * 2;
+  let lastMachineLayoutKey = "";
+  let lastFlywheelDrawSize = 0;
+  let lastFlywheelDrawDpr = 0;
 
   function gearPath(teeth, rootRadius, toothDepth) {
     const points = [];
@@ -63,6 +66,9 @@
     const triad = machineBoard.dataset.level === "3" ||
       machineBoard.dataset.level === "4" ||
       machineBoard.dataset.level === "5";
+    const layoutKey = `${triad ? "triad" : "twin"}-${stacked ? "stacked" : "wide"}`;
+    if (layoutKey === lastMachineLayoutKey) return;
+    lastMachineLayoutKey = layoutKey;
     const layout = triad
       ? stacked
         ? {
@@ -262,6 +268,12 @@
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const size = Math.min(bounds.width, bounds.height);
     const pixelSize = Math.round(size * dpr);
+    if (
+      size === lastFlywheelDrawSize &&
+      dpr === lastFlywheelDrawDpr &&
+      canvas.width === pixelSize &&
+      canvas.height === pixelSize
+    ) return;
     if (canvas.width !== pixelSize || canvas.height !== pixelSize) {
       canvas.width = pixelSize;
       canvas.height = pixelSize;
@@ -441,6 +453,8 @@
     ctx.beginPath();
     ctx.arc(cx, cy, s(179), Math.PI * .84, Math.PI * 1.05);
     ctx.stroke();
+    lastFlywheelDrawSize = size;
+    lastFlywheelDrawDpr = dpr;
   }
 
   const resizeObserver = new ResizeObserver(drawFlywheel);
@@ -622,6 +636,7 @@
     let musicNoteTimer = 0;
     let musicRun = 0;
     let musicStep = 0;
+    let pageVisible = document.visibilityState === "visible";
     let machineActive = false;
     let machineLoop = null;
     let activeSoundVoices = 0;
@@ -675,6 +690,7 @@
         !audioContext ||
         audioContext.state !== "running" ||
         !userInteracted ||
+        !pageVisible ||
         !preferences.soundEffects ||
         activeSoundVoices >= 4
       ) return false;
@@ -686,7 +702,7 @@
     }
 
     function playTone(key, frequency, endFrequency, duration, volume, waveform, cooldownSeconds, bus = soundBus) {
-      if (!audioContext || audioContext.state !== "running") return false;
+      if (!pageVisible || !audioContext || audioContext.state !== "running") return false;
       if (bus === soundBus && !canPlaySound(key, cooldownSeconds)) return false;
       if (bus === musicBus && (!userInteracted || !preferences.music)) return false;
 
@@ -747,7 +763,11 @@
         musicBus.gain.setValueAtTime(0, audioContext.currentTime);
         stopVoicesForBus(musicBus);
       }
-      for (const source of musicSources) source.stop();
+      for (const { source, envelope } of musicSources) {
+        source.stop();
+        source.disconnect();
+        envelope.disconnect();
+      }
       musicSources = [];
     }
 
@@ -777,7 +797,7 @@
         oscillator.connect(envelope);
         envelope.connect(musicBus);
         oscillator.start(now);
-        musicSources.push(oscillator);
+        musicSources.push({ source: oscillator, envelope });
       }
       musicStep = 0;
       musicRun += 1;
@@ -796,7 +816,7 @@
     }
 
     function startMachineLoop() {
-      if (!machineActive || !userInteracted || !preferences.soundEffects || machineLoop || audioContext?.state !== "running") return;
+      if (!pageVisible || !machineActive || !userInteracted || !preferences.soundEffects || machineLoop || audioContext?.state !== "running") return;
       const filter = audioContext.createBiquadFilter();
       const envelope = audioContext.createGain();
       const spindle = audioContext.createOscillator();
@@ -823,7 +843,7 @@
     }
 
     function syncPlayback() {
-      if (!userInteracted || !initialize()) return;
+      if (!pageVisible || !userInteracted || !initialize()) return;
       if (audioContext.state !== "running") {
         if (resumePending) return;
         resumePending = true;
@@ -848,6 +868,21 @@
 
     function unlock() {
       userInteracted = true;
+      syncPlayback();
+    }
+
+    function setPageVisible(visible) {
+      pageVisible = visible;
+      if (!visible) {
+        stopMusic();
+        stopMachineLoop();
+        if (audioContext?.state === "running") {
+          audioContext.suspend().catch((error) => {
+            console.error("Kinetic Tachometer audio could not suspend.", error);
+          });
+        }
+        return;
+      }
       syncPlayback();
     }
 
@@ -883,7 +918,7 @@
     }
 
     function updateMachine(rpms) {
-      if (!machineActive || !preferences.soundEffects || !audioContext || audioContext.state !== "running") return;
+      if (!pageVisible || !machineActive || !preferences.soundEffects || !audioContext || audioContext.state !== "running") return;
       startMachineLoop();
       if (!machineLoop) return;
       const now = audioContext.currentTime;
@@ -929,6 +964,7 @@
     return {
       unlock,
       sync: syncPlayback,
+      setPageVisible,
       setMachineActive(active) {
         machineActive = active;
         syncPlayback();
@@ -1227,6 +1263,7 @@
   const rotorAngle = { left: 0, center: 0, right: 0, idler: 0, secondaryIdler: 0 };
   let actionLocked = false;
   let isPaused = false;
+  let pageVisible = document.visibilityState === "visible";
   let machineFrameId = 0;
   let previousFrameTime = 0;
   let cooldownTimer = 0;
@@ -1414,30 +1451,33 @@
     return getActiveLevelConfig().wheelLimits;
   }
 
+  const twinWheels = [
+    { rpmKey: "leftRPM", limitKey: "left", gauge: gauges.left, label: "A" },
+    { rpmKey: "rightRPM", limitKey: "right", gauge: gauges.right, label: "B" },
+  ];
+  const tripleWheels = [
+    { rpmKey: "leftRPM", limitKey: "left", gauge: gauges.left, label: "A" },
+    { rpmKey: "centerRPM", limitKey: "center", gauge: gauges.right, label: "B" },
+    { rpmKey: "rightRPM", limitKey: "right", gauge: gauges.third, label: "C" },
+  ];
+  const frameRPMs = [];
+  const frameSafeMaximums = [];
+
   function getActiveWheels() {
-    return usesThreeFlywheels()
-      ? [
-          { rpmKey: "leftRPM", limitKey: "left", gauge: gauges.left, label: "A" },
-          { rpmKey: "centerRPM", limitKey: "center", gauge: gauges.right, label: "B" },
-          { rpmKey: "rightRPM", limitKey: "right", gauge: gauges.third, label: "C" },
-        ]
-      : [
-          { rpmKey: "leftRPM", limitKey: "left", gauge: gauges.left, label: "A" },
-          { rpmKey: "rightRPM", limitKey: "right", gauge: gauges.right, label: "B" },
-        ];
+    return usesThreeFlywheels() ? tripleWheels : twinWheels;
   }
 
   function getFlywheelRPMs() {
     return getActiveWheels().map((wheel) => flywheelSpeed[wheel.rpmKey]);
   }
 
-  function getCouplingErrors() {
+  function getMaximumCouplingError() {
     return usesThreeFlywheels()
-      ? [
+      ? Math.max(
           Math.abs(flywheelSpeed.centerRPM - flywheelSpeed.leftRPM * COUPLING_RATIO),
           Math.abs(flywheelSpeed.rightRPM - flywheelSpeed.centerRPM * COUPLING_RATIO),
-        ]
-      : [Math.abs(flywheelSpeed.rightRPM - flywheelSpeed.leftRPM * COUPLING_RATIO)];
+        )
+      : Math.abs(flywheelSpeed.rightRPM - flywheelSpeed.leftRPM * COUPLING_RATIO);
   }
 
   function formatSafeBand(wheelLimits) {
@@ -1450,6 +1490,10 @@
 
   function updateText(element, value) {
     if (element.textContent !== value) element.textContent = value;
+  }
+
+  function updateAttribute(element, attribute, value) {
+    if (element.getAttribute(attribute) !== value) element.setAttribute(attribute, value);
   }
 
   function loadProgress() {
@@ -1679,7 +1723,7 @@
     const showSurvival = awaitingSafeRange || surviving || levelEnded;
     tutorialHud.hidden = !inTutorial;
     survivalHud.hidden = !showSurvival;
-    survivalTrack.setAttribute("aria-valuemax", String(config.survivalSeconds));
+    updateAttribute(survivalTrack, "aria-valuemax", String(config.survivalSeconds));
 
     if (inTutorial) {
       const step = TUTORIAL_STEPS[levelRun.tutorialStep - 1];
@@ -1738,8 +1782,9 @@
         }
         const elapsed = Math.min(levelRun.safeSeconds, config.survivalSeconds);
         survivalLabel.dataset.state = waiting ? "waiting" : failed || outOfRange ? "warning" : "safe";
-        survivalTrack.setAttribute("aria-valuenow", String(Math.floor(elapsed)));
-        survivalTrack.setAttribute(
+        updateAttribute(survivalTrack, "aria-valuenow", String(Math.floor(elapsed)));
+        updateAttribute(
+          survivalTrack,
           "aria-valuetext",
           `${Math.floor(elapsed)} of ${config.survivalSeconds} seconds with every flywheel in its safe RPM band`,
         );
@@ -1766,8 +1811,9 @@
     }
 
     if (!showSurvival) {
-      survivalTrack.setAttribute("aria-valuenow", "0");
-      survivalTrack.setAttribute(
+      updateAttribute(survivalTrack, "aria-valuenow", "0");
+      updateAttribute(
+        survivalTrack,
         "aria-valuetext",
         `Waiting for every flywheel to reach its safe band; survival lasts ${config.survivalSeconds} seconds`,
       );
@@ -2238,7 +2284,7 @@
     return { state: "normal", label: "NORMAL WIND" };
   }
 
-  function renderWindState() {
+  function renderWindState(config) {
     const display = getWindDisplayState();
     const intensityPercent = Math.round(wind.intensity * 100);
     const phaseDuration = getWindPhaseDuration(wind.phase);
@@ -2251,23 +2297,35 @@
     else if (wind.phase === "lull-warning") warning = `WIND LULL IN ${phaseRemaining}s`;
     else if (wind.phase === "trap-warning") warning = `WIND TRAP IN ${phaseRemaining}s`;
 
-    windWidget.dataset.state = display.state;
-    if (wind.phase === "gust-warning") windWidget.dataset.warning = "gust";
-    else if (wind.phase === "lull-warning") windWidget.dataset.warning = "lull";
-    else if (wind.phase === "trap-warning") windWidget.dataset.warning = "trap";
-    else delete windWidget.dataset.warning;
-    machineBoard.dataset.wind = display.state;
-    machineSvg.dataset.wind = display.state;
+    if (windWidget.dataset.state !== display.state) windWidget.dataset.state = display.state;
+    const warningState = wind.phase === "gust-warning"
+      ? "gust"
+      : wind.phase === "lull-warning"
+        ? "lull"
+        : wind.phase === "trap-warning"
+          ? "trap"
+          : "";
+    if (warningState) {
+      if (windWidget.dataset.warning !== warningState) windWidget.dataset.warning = warningState;
+    } else if (windWidget.dataset.warning) {
+      delete windWidget.dataset.warning;
+    }
+    if (machineBoard.dataset.wind !== display.state) machineBoard.dataset.wind = display.state;
+    if (machineSvg.dataset.wind !== display.state) machineSvg.dataset.wind = display.state;
     updateText(windConditionReadout, display.label);
-    updateText(windPhaseTimeReadout, getActiveLevelConfig().wind.fixed ? "FIXED" : `${phaseRemaining}s`);
+    updateText(windPhaseTimeReadout, config.wind.fixed ? "FIXED" : `${phaseRemaining}s`);
     updateText(windIntensityReadout, `${intensityPercent}%`);
-    windMeter.setAttribute("aria-valuenow", String(intensityPercent));
-    windMeter.setAttribute("aria-valuetext", `${intensityPercent}% wind input, ${display.label.toLowerCase()}`);
-    windMeterFill.style.transform = `scaleX(${wind.intensity})`;
+    updateAttribute(windMeter, "aria-valuenow", String(intensityPercent));
+    updateAttribute(windMeter, "aria-valuetext", `${intensityPercent}% wind input, ${display.label.toLowerCase()}`);
+    const meterTransform = `scaleX(${wind.intensity})`;
+    if (windMeterFill.style.transform !== meterTransform) windMeterFill.style.transform = meterTransform;
     windWarningReadout.hidden = warning.length === 0;
     updateText(windWarningReadout, warning);
 
-    machineSvg.style.setProperty("--wind-opacity", (0.12 + wind.intensity * 0.76).toFixed(2));
+    const windOpacity = (0.12 + wind.intensity * 0.76).toFixed(2);
+    if (machineSvg.style.getPropertyValue("--wind-opacity") !== windOpacity) {
+      machineSvg.style.setProperty("--wind-opacity", windOpacity);
+    }
     if (settings.motion) {
       windStreams.setAttribute("stroke-dashoffset", (-wind.streamOffset).toFixed(2));
       windTurbineLeft.setAttribute("transform", `rotate(${wind.turbineAngle.toFixed(2)})`);
@@ -2451,136 +2509,147 @@
                 : ["idle", "IDLE"];
     if (gauge.status.dataset.state !== state[0]) gauge.status.dataset.state = state[0];
     updateText(gauge.statusLabel, state[1]);
-    gauge.dial.setAttribute("aria-valuenow", String(Math.round(boundedRPM)));
-    gauge.dial.setAttribute("aria-valuetext", `${formatRpm(boundedRPM)} RPM, ${state[1].toLowerCase()}`);
+    updateAttribute(gauge.dial, "aria-valuenow", String(Math.round(boundedRPM)));
+    updateAttribute(gauge.dial, "aria-valuetext", `${formatRpm(boundedRPM)} RPM, ${state[1].toLowerCase()}`);
   }
 
   function renderMachineState() {
     const config = getActiveLevelConfig();
     const wheelLimits = config.wheelLimits;
     const activeWheels = getActiveWheels();
-    const activeRPMs = getFlywheelRPMs();
-    const averageRpm = activeRPMs.reduce((sum, rpm) => sum + rpm, 0) / activeRPMs.length;
+    const triadActive = activeWheels.length === 3;
+    let totalRpm = 0;
+    let peakRpm = RPM_LIMITS.min;
+    let lowestRpm = RPM_LIMITS.max;
+    let overloaded = false;
+    let overloadedDetail = "";
+    let hasHighPressure = false;
+    let approachingRedlineWheel;
+    let stallWarningWheel;
+    for (const wheel of activeWheels) {
+      const rpm = flywheelSpeed[wheel.rpmKey];
+      const limits = wheelLimits[wheel.limitKey];
+      totalRpm += rpm;
+      peakRpm = Math.max(peakRpm, rpm);
+      lowestRpm = Math.min(lowestRpm, rpm);
+      if (rpm >= limits.redline) {
+        overloaded = true;
+        overloadedDetail += `${overloadedDetail ? " + " : ""}FLYWHEEL ${wheel.label} ${limits.redline}`;
+      }
+      if (!approachingRedlineWheel && rpm >= RPM_LIMITS.warning) approachingRedlineWheel = wheel;
+      if (config.id === 5 && !stallWarningWheel && rpm <= RPM_LIMITS.stall + 30) {
+        stallWarningWheel = wheel;
+      }
+      if (rpm > limits.safeMax) hasHighPressure = true;
+    }
+    const averageRpm = totalRpm / activeWheels.length;
     const currentText = formatRpm(averageRpm);
     const levelChanged = machineBoard.dataset.level !== String(config.id);
-    machineBoard.dataset.level = String(config.id);
-    machineScreen.dataset.level = String(config.id);
-    if (levelChanged) layoutMachine();
-    updateText(machineLevelReadout, `LEVEL 0${config.id}`);
-    updateText(machineModeReadout, config.modeLabel);
-    updateText(machineTitleReadout, config.title);
-    updateText(
-      machineArtTitleReadout,
-      config.id === 5
-        ? "The Kinetic Core triple-flywheel assembly"
-        : config.id === 4
-        ? "Gravity Shift three-flywheel assembly"
-        : config.id === 3
-          ? "Wind Trap three-flywheel assembly"
-          : "Induction chamber twin-flywheel assembly",
-    );
-    updateText(
-      machineArtDescriptionReadout,
-      config.id === 5
-        ? "The final kinetic core drives three brass flywheels and twin gears through fierce gusts, sudden wind lulls, rotating gravity, and rising mechanical pressure."
-        : config.id === 4
-        ? "Three coupled brass flywheels and golden gears keep spinning as the gravity field rotates clockwise through four directions; changing wind gusts and lulls sweep the chamber."
-        : config.id === 3
-          ? "Three coupled brass flywheels with glowing energy cores connect through two golden gears and a shared shaft, surrounded by animated storm streams and turbines."
-          : "Two rotating brass flywheels turn around blue and violet energy cores, linked by a central gear and drive shaft, with wind turbines, directional wind streams, and a working crank arm.",
-    );
-    updateText(
-      machineBoardCaption,
-      config.id === 1
-        ? "INDUCTION BAY // TRAINING RIG"
-        : config.id === 2
-          ? "FACTORY BAY // GEAR PRESSURE"
+    if (levelChanged) {
+      machineBoard.dataset.level = String(config.id);
+      machineScreen.dataset.level = String(config.id);
+      layoutMachine();
+      updateText(machineLevelReadout, `LEVEL 0${config.id}`);
+      updateText(machineModeReadout, config.modeLabel);
+      updateText(machineTitleReadout, config.title);
+      updateText(
+        machineArtTitleReadout,
+        config.id === 5
+          ? "The Kinetic Core triple-flywheel assembly"
+          : config.id === 4
+          ? "Gravity Shift three-flywheel assembly"
           : config.id === 3
-            ? "WIND TRAP // TRIPLE-DRIVE CHAMBER"
-            : config.id === 4
-              ? "GRAVITY SHIFT // ROTATING-FIELD CHAMBER"
-              : "THE KINETIC CORE // FINAL OVERDRIVE",
-    );
-    machineCenterLabel.hidden = !usesThreeFlywheels();
-    machineRightLabelDetail.textContent = usesThreeFlywheels() ? "THIRD FLYWHEEL" : "SECONDARY FLYWHEEL";
-    updateText(machineRightLabel, usesThreeFlywheels() ? "DRIVE C" : "DRIVE B");
-    updateText(
-      machineSafeRangeReadout,
-      !usesThreeFlywheels() &&
-        wheelLimits.left.safeMin === wheelLimits.right.safeMin &&
-        wheelLimits.left.safeMax === wheelLimits.right.safeMax
-        ? formatSafeBand(wheelLimits.left)
-        : usesThreeFlywheels()
-          ? `A ${wheelLimits.left.safeMin}—${wheelLimits.left.safeMax} · B ${wheelLimits.center.safeMin}—${wheelLimits.center.safeMax} · C ${wheelLimits.right.safeMin}—${wheelLimits.right.safeMax}`
-          : `A ${wheelLimits.left.safeMin}—${wheelLimits.left.safeMax} · B ${wheelLimits.right.safeMin}—${wheelLimits.right.safeMax}`,
-    );
+            ? "Wind Trap three-flywheel assembly"
+            : "Induction chamber twin-flywheel assembly",
+      );
+      updateText(
+        machineArtDescriptionReadout,
+        config.id === 5
+          ? "The final kinetic core drives three brass flywheels and twin gears through fierce gusts, sudden wind lulls, rotating gravity, and rising mechanical pressure."
+          : config.id === 4
+          ? "Three coupled brass flywheels and golden gears keep spinning as the gravity field rotates clockwise through four directions; changing wind gusts and lulls sweep the chamber."
+          : config.id === 3
+            ? "Three coupled brass flywheels with glowing energy cores connect through two golden gears and a shared shaft, surrounded by animated storm streams and turbines."
+            : "Two rotating brass flywheels turn around blue and violet energy cores, linked by a central gear and drive shaft, with wind turbines, directional wind streams, and a working crank arm.",
+      );
+      updateText(
+        machineBoardCaption,
+        config.id === 1
+          ? "INDUCTION BAY // TRAINING RIG"
+          : config.id === 2
+            ? "FACTORY BAY // GEAR PRESSURE"
+            : config.id === 3
+              ? "WIND TRAP // TRIPLE-DRIVE CHAMBER"
+              : config.id === 4
+                ? "GRAVITY SHIFT // ROTATING-FIELD CHAMBER"
+                : "THE KINETIC CORE // FINAL OVERDRIVE",
+      );
+      machineCenterLabel.hidden = !triadActive;
+      updateText(machineRightLabelDetail, triadActive ? "THIRD FLYWHEEL" : "SECONDARY FLYWHEEL");
+      updateText(machineRightLabel, triadActive ? "DRIVE C" : "DRIVE B");
+      updateText(
+        machineSafeRangeReadout,
+        !triadActive &&
+          wheelLimits.left.safeMin === wheelLimits.right.safeMin &&
+          wheelLimits.left.safeMax === wheelLimits.right.safeMax
+          ? formatSafeBand(wheelLimits.left)
+          : triadActive
+            ? `A ${wheelLimits.left.safeMin}—${wheelLimits.left.safeMax} · B ${wheelLimits.center.safeMin}—${wheelLimits.center.safeMax} · C ${wheelLimits.right.safeMin}—${wheelLimits.right.safeMax}`
+            : `A ${wheelLimits.left.safeMin}—${wheelLimits.left.safeMax} · B ${wheelLimits.right.safeMin}—${wheelLimits.right.safeMax}`,
+      );
+    }
     updateText(rpmReadout, currentText);
     updateText(couplingRatioReadout, `${1 / COUPLING_RATIO}:1`);
-    renderWindState();
+    renderWindState(config);
     renderGauge(gauges.left, flywheelSpeed.leftRPM, wheelLimits.left, physics.hasBeenDriven);
     renderGauge(
       gauges.right,
-      usesThreeFlywheels() ? flywheelSpeed.centerRPM : flywheelSpeed.rightRPM,
-      usesThreeFlywheels() ? wheelLimits.center : wheelLimits.right,
+      triadActive ? flywheelSpeed.centerRPM : flywheelSpeed.rightRPM,
+      triadActive ? wheelLimits.center : wheelLimits.right,
       physics.hasBeenDriven,
     );
     renderGauge(
       gauges.third,
-      usesThreeFlywheels() ? flywheelSpeed.rightRPM : 0,
-      usesThreeFlywheels() ? wheelLimits.right : WHEEL_LIMITS.center,
+      triadActive ? flywheelSpeed.rightRPM : 0,
+      triadActive ? wheelLimits.right : WHEEL_LIMITS.center,
       physics.hasBeenDriven,
     );
 
     const progress = averageRpm / RPM_LIMITS.max;
     rpmFill.style.transform = `scaleX(${progress})`;
-    rpmMeter.setAttribute("aria-valuenow", String(Math.round(averageRpm)));
-    rpmMeter.setAttribute("aria-valuetext", `${currentText} RPM`);
+    updateAttribute(rpmMeter, "aria-valuenow", String(Math.round(averageRpm)));
+    updateAttribute(rpmMeter, "aria-valuetext", `${currentText} RPM`);
 
-    const peakRpm = Math.max(...activeRPMs);
-    const lowestRpm = Math.min(...activeRPMs);
     const isInSafeRange = areFlywheelsSafe();
-    const gearSlip = Math.max(...getCouplingErrors());
-    const overloadedWheels = [];
-    for (const wheel of activeWheels) {
-      if (flywheelSpeed[wheel.rpmKey] >= wheelLimits[wheel.limitKey].redline) {
-        overloadedWheels.push(`FLYWHEEL ${wheel.label} ${wheelLimits[wheel.limitKey].redline}`);
-      }
-    }
+    const gearSlip = getMaximumCouplingError();
     updateText(machineSyncReadout, `SYNCHRONIZATION · ${gearSlip <= 8 ? "LOCKED" : "DRIFT"}`);
-    machineSyncReadout.dataset.state = gearSlip <= 8 ? "locked" : "drift";
+    const syncState = gearSlip <= 8 ? "locked" : "drift";
+    if (machineSyncReadout.dataset.state !== syncState) machineSyncReadout.dataset.state = syncState;
     let stateLabel = "STANDBY";
-    if (overloadedWheels.length > 0) stateLabel = "OVERLOAD";
+    if (overloaded) stateLabel = "OVERLOAD";
     else if (peakRpm >= RPM_LIMITS.warning) stateLabel = "REDLINE APPROACH";
     else if (physics.stabilizing) stateLabel = "STABILIZING";
     else if (physics.pressureReleaseSeconds > 0) stateLabel = "PRESSURE VENTING";
     else if (physics.driveImpulseRPM > 0) stateLabel = "ACCELERATING";
     else if (physics.hasBeenDriven && lowestRpm <= RPM_LIMITS.stall) {
       stateLabel = peakRpm <= 1 ? "STALLED" : "STALL RISK";
-    } else if (activeWheels.some((wheel) =>
-      flywheelSpeed[wheel.rpmKey] > wheelLimits[wheel.limitKey].safeMax,
-    )) {
+    } else if (hasHighPressure) {
       stateLabel = "HIGH PRESSURE";
-    }         else if (isInSafeRange && gearSlip <= 8) stateLabel = usesThreeFlywheels() ? "SYNCHRONIZED" : "STABLE";
+    } else if (isInSafeRange && gearSlip <= 8) stateLabel = usesThreeFlywheels() ? "SYNCHRONIZED" : "STABLE";
     else if (physics.hasBeenDriven && peakRpm > 1) stateLabel = "COASTING";
     else if (physics.hasBeenDriven) stateLabel = "STALLED";
     const stateTone = MACHINE_STATE_TONES[stateLabel] || "active";
     if (overallStateReadout.dataset.state !== stateTone) overallStateReadout.dataset.state = stateTone;
     updateText(overallStateLabel, stateLabel);
-    const approachingRedlineWheel = activeWheels.find((wheel) =>
-      flywheelSpeed[wheel.rpmKey] >= RPM_LIMITS.warning,
-    );
     const showRpmWarning = (config.id === 4 || config.id === 5) && approachingRedlineWheel !== undefined;
-    const stallWarningWheel = config.id === 5
-      ? activeWheels.find((wheel) =>
-          flywheelSpeed[wheel.rpmKey] <= RPM_LIMITS.stall + 30,
-        )
-      : undefined;
     const showStallWarning = stallWarningWheel !== undefined;
-    machineAlert.hidden = overloadedWheels.length === 0 && !showRpmWarning && !showStallWarning;
-    machineAlert.dataset.state = overloadedWheels.length > 0 ? "overload" : showRpmWarning || showStallWarning ? "warning" : "stable";
-    if (overloadedWheels.length > 0) {
+    const alertHidden = !overloaded && !showRpmWarning && !showStallWarning;
+    if (machineAlert.hidden !== alertHidden) machineAlert.hidden = alertHidden;
+    const alertState = overloaded ? "overload" : showRpmWarning || showStallWarning ? "warning" : "stable";
+    if (machineAlert.dataset.state !== alertState) machineAlert.dataset.state = alertState;
+    if (overloaded) {
       updateText(machineAlertLabel, "OVERLOAD");
-      updateText(machineAlertDetail, `${overloadedWheels.join(" + ")} RPM // REDLINE EXCEEDED`);
+      updateText(machineAlertDetail, `${overloadedDetail} RPM // REDLINE EXCEEDED`);
     } else if (showRpmWarning && approachingRedlineWheel) {
       updateText(machineAlertLabel, "RPM WARNING");
       updateText(
@@ -2601,7 +2670,10 @@
     machineBoard.classList.toggle("is-critical", peakRpm >= RPM_LIMITS.warning);
     machineBoard.classList.toggle("is-coasting", peakRpm > 1 && physics.driveImpulseRPM <= 0 && physics.pressureReleaseSeconds <= 0 && !physics.stabilizing);
     const energyLevel = peakRpm / RPM_LIMITS.max;
-    machineSvg.style.setProperty("--energy-glow", `${(3 + energyLevel * 14).toFixed(1)}px`);
+    const energyGlow = `${(3 + energyLevel * 14).toFixed(1)}px`;
+    if (machineSvg.style.getPropertyValue("--energy-glow") !== energyGlow) {
+      machineSvg.style.setProperty("--energy-glow", energyGlow);
+    }
     updateControlAvailability();
   }
 
@@ -2631,15 +2703,7 @@
     return Math.max(min, Math.min(max, value));
   }
 
-  function bearingDrag(rpm) {
-    const windConfig = getActiveLevelConfig().wind;
-    const risingPressure = Math.min(
-      windConfig.maximumPressureIncrease ?? 0,
-      levelRun.windCycles * (windConfig.pressureIncreasePerCycle ?? 0),
-    );
-    const resistanceScale = windConfig.resistanceMultiplier +
-      risingPressure +
-      Math.abs(wind.intensity - WIND_NORMAL_INTENSITY) * windConfig.resistanceSensitivity;
+  function bearingDrag(rpm, resistanceScale) {
     return rpm <= RPM_LIMITS.min
       ? 0
       : (BEARING_DRAG_BASE_RPM_PER_SECOND +
@@ -2647,8 +2711,7 @@
         GRAVITY_DIRECTIONS[gravity.directionIndex].bearingLoad) * resistanceScale;
   }
 
-  function getCouplingGain() {
-    const windConfig = getActiveLevelConfig().wind;
+  function getCouplingGain(windConfig) {
     return Math.max(
       windConfig.minimumCouplingGain ?? COUPLING_GAIN,
       COUPLING_GAIN - levelRun.windCycles * (windConfig.couplingLossPerCycle ?? 0),
@@ -2657,17 +2720,27 @@
 
   function advancePhysicsStep(deltaSeconds) {
     advanceWindState(deltaSeconds);
+    const config = getActiveLevelConfig();
+    const windConfig = config.wind;
+    const risingPressure = Math.min(
+      windConfig.maximumPressureIncrease ?? 0,
+      levelRun.windCycles * (windConfig.pressureIncreasePerCycle ?? 0),
+    );
+    const resistanceScale = windConfig.resistanceMultiplier +
+      risingPressure +
+      Math.abs(wind.intensity - WIND_NORMAL_INTENSITY) * windConfig.resistanceSensitivity;
+    const wheelLimits = config.wheelLimits;
     const leftRPM = flywheelSpeed.leftRPM;
     const centerRPM = flywheelSpeed.centerRPM;
     const rightRPM = flywheelSpeed.rightRPM;
-    const leftDrag = bearingDrag(leftRPM);
-    const centerDrag = bearingDrag(centerRPM);
-    const rightDrag = bearingDrag(rightRPM);
+    const leftDrag = bearingDrag(leftRPM, resistanceScale);
+    const centerDrag = bearingDrag(centerRPM, resistanceScale);
+    const rightDrag = bearingDrag(rightRPM, resistanceScale);
     const windAcceleration = wind.intensity *
       WIND_MAX_INPUT_RPM_PER_SECOND *
-      (getActiveLevelConfig().wind.accelerationMultiplier ?? 1);
+      (windConfig.accelerationMultiplier ?? 1);
     const triadActive = usesThreeFlywheels();
-    const couplingGain = getCouplingGain();
+    const couplingGain = getCouplingGain(windConfig);
     const leftWind = triadActive ? windAcceleration * 1.05 : windAcceleration;
     const centerWind = triadActive ? windAcceleration * 0.74 : 0;
     const rightWind = triadActive ? windAcceleration * 0.48 : 0;
@@ -2687,22 +2760,22 @@
     }
 
     if (physics.pressureReleaseSeconds > 0) {
-      if (leftRPM > getWheelLimits().left.safeMax) {
+      if (leftRPM > wheelLimits.left.safeMax) {
         leftAcceleration -= Math.min(
           PRESSURE_BRAKE_RPM_PER_SECOND,
-          (leftRPM - getWheelLimits().left.safeMax) / deltaSeconds,
+          (leftRPM - wheelLimits.left.safeMax) / deltaSeconds,
         );
       }
-      if (rightRPM > getWheelLimits().right.safeMax) {
+      if (rightRPM > wheelLimits.right.safeMax) {
         rightAcceleration -= Math.min(
           PRESSURE_BRAKE_RPM_PER_SECOND,
-          (rightRPM - getWheelLimits().right.safeMax) / deltaSeconds,
+          (rightRPM - wheelLimits.right.safeMax) / deltaSeconds,
         );
       }
-      if (triadActive && centerRPM > getWheelLimits().center.safeMax) {
+      if (triadActive && centerRPM > wheelLimits.center.safeMax) {
         centerAcceleration -= Math.min(
           PRESSURE_BRAKE_RPM_PER_SECOND,
-          (centerRPM - getWheelLimits().center.safeMax) / deltaSeconds,
+          (centerRPM - wheelLimits.center.safeMax) / deltaSeconds,
         );
       }
       physics.pressureReleaseSeconds = Math.max(0, physics.pressureReleaseSeconds - deltaSeconds);
@@ -2791,9 +2864,15 @@
 
   function runMachineFrame(timestamp) {
     machineFrameId = 0;
-    if (!machineScreen.classList.contains("is-active")) return;
+    if (
+      !pageVisible ||
+      !machineScreen.classList.contains("is-active") ||
+      isPaused ||
+      levelRun.mode === "complete" ||
+      levelRun.mode === "failed"
+    ) return;
 
-    const deltaSeconds = isPaused || previousFrameTime === 0
+    const deltaSeconds = previousFrameTime === 0
       ? 0
       : Math.min(Math.max((timestamp - previousFrameTime) / 1000, 0), MAX_FRAME_DELTA_SECONDS);
     previousFrameTime = timestamp;
@@ -2810,22 +2889,36 @@
     }
     const activeWheels = getActiveWheels();
     const wheelLimits = getWheelLimits();
-    const rpmValues = activeWheels.map((wheel) => flywheelSpeed[wheel.rpmKey]);
-    audio.updateMachine(rpmValues);
+    frameRPMs.length = 0;
+    frameSafeMaximums.length = 0;
+    for (const wheel of activeWheels) {
+      frameRPMs.push(flywheelSpeed[wheel.rpmKey]);
+      frameSafeMaximums.push(wheelLimits[wheel.limitKey].safeMax);
+    }
+    audio.updateMachine(frameRPMs);
     audio.updateWarnings(
       levelRun.mode,
-      rpmValues,
-      activeWheels.map((wheel) => wheelLimits[wheel.limitKey].safeMax),
+      frameRPMs,
+      frameSafeMaximums,
       gravity.actionCount,
       physics.hasBeenDriven,
       RPM_LIMITS.stall,
     );
     renderMachineState();
     renderLevelHUD();
-    machineFrameId = window.requestAnimationFrame(runMachineFrame);
+    if (levelRun.mode !== "complete" && levelRun.mode !== "failed") {
+      machineFrameId = window.requestAnimationFrame(runMachineFrame);
+    }
   }
 
   function startMachineLoop() {
+    if (
+      !pageVisible ||
+      !machineScreen.classList.contains("is-active") ||
+      isPaused ||
+      levelRun.mode === "complete" ||
+      levelRun.mode === "failed"
+    ) return;
     if (machineFrameId) window.cancelAnimationFrame(machineFrameId);
     previousFrameTime = 0;
     machineFrameId = window.requestAnimationFrame(runMachineFrame);
@@ -2942,18 +3035,24 @@
 
   function updateControlAvailability() {
     const wheelLimits = getWheelLimits();
+    const activeWheels = getActiveWheels();
+    const briefingTutorial = levelRun.id === 1 && levelRun.mode === "tutorial" && levelRun.tutorialStep === 1;
+    const endedLevel = levelRun.mode === "complete" || levelRun.mode === "failed";
+    const atUpperLimit = activeWheels.some((wheel) =>
+      flywheelSpeed[wheel.rpmKey] >= RPM_LIMITS.max - 0.1,
+    ) || physics.driveImpulseRPM >= MAX_DRIVE_IMPULSE_RPM;
+    const noExcessPressure = activeWheels.every((wheel) =>
+      flywheelSpeed[wheel.rpmKey] <= wheelLimits[wheel.limitKey].safeMax,
+    );
     for (const button of controlButtons) {
       const control = button.dataset.control;
-      const briefingTutorial = levelRun.id === 1 && levelRun.mode === "tutorial" && levelRun.tutorialStep === 1;
-      const endedLevel = levelRun.mode === "complete" || levelRun.mode === "failed";
-      const atUpperLimit = control === "accelerate" &&
-        (getFlywheelRPMs().some((rpm) => rpm >= RPM_LIMITS.max - 0.1) ||
-          physics.driveImpulseRPM >= MAX_DRIVE_IMPULSE_RPM);
-      const noExcessPressure = control === "release" &&
-        getActiveWheels().every((wheel) =>
-          flywheelSpeed[wheel.rpmKey] <= wheelLimits[wheel.limitKey].safeMax,
-        );
-      button.disabled = isPaused || actionLocked || briefingTutorial || endedLevel || atUpperLimit || noExcessPressure;
+      const disabled = isPaused ||
+        actionLocked ||
+        briefingTutorial ||
+        endedLevel ||
+        (control === "accelerate" && atUpperLimit) ||
+        (control === "release" && noExcessPressure);
+      if (button.disabled !== disabled) button.disabled = disabled;
     }
   }
 
@@ -2977,6 +3076,7 @@
       throw new Error(`Unknown Kinetic Tachometer screen: ${name}`);
     }
 
+    shell.dataset.activeScreen = name;
     if (name !== "machine" && isPaused) {
       isPaused = false;
       pauseOverlay.hidden = true;
@@ -3021,6 +3121,7 @@
       machineScreen.dataset.paused = "true";
       pauseButton.setAttribute("aria-pressed", "true");
       audio.setMachineActive(false);
+      stopMachineLoop();
       updateControlAvailability();
       pauseResumeButton.focus({ preventScroll: true });
       return;
@@ -3033,6 +3134,7 @@
     delete machineScreen.dataset.paused;
     pauseButton.setAttribute("aria-pressed", "false");
     audio.setMachineActive(machineScreen.classList.contains("is-active"));
+    startMachineLoop();
     updateControlAvailability();
     pauseButton.focus({ preventScroll: true });
   }
@@ -3244,7 +3346,18 @@
   document.addEventListener("pointerdown", unlockAudioAfterInput, true);
   document.addEventListener("keydown", unlockAudioAfterInput, true);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") audio.sync();
+    pageVisible = document.visibilityState === "visible";
+    audio.setPageVisible(pageVisible);
+    if (!pageVisible) {
+      stopMachineLoop();
+    } else if (
+      machineScreen.classList.contains("is-active") &&
+      !isPaused &&
+      levelRun.mode !== "complete" &&
+      levelRun.mode !== "failed"
+    ) {
+      startMachineLoop();
+    }
   });
 
   document.querySelector(".landing-header .brand")?.addEventListener("click", (event) => {

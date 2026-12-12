@@ -1014,9 +1014,8 @@ button { color: inherit; }
 }
 
 .screen--menu:not(.is-active) .hero-wheel canvas { animation-play-state: paused; }
-.screen--machine:not(.is-active) .machine-core-aura,
-.screen--machine:not(.is-active) .core-pulse,
-.screen--machine:not(.is-active) .machine-spark,
+.landing-shell[data-active-screen]:not([data-active-screen="menu"]) .particle-field i { animation-play-state: paused; }
+.screen--machine:not(.is-active) *,
 .landing-shell.motion-off .machine-shaft-coupler-light,
 .landing-shell.motion-off .machine-core-aura,
 .landing-shell.motion-off .core-pulse,
@@ -1729,7 +1728,9 @@ button { color: inherit; }
 .game-shell.motion-off .level-pause-card,
 .game-shell.motion-off .result-stars span { animation: none; }
 .screen--machine[data-paused="true"] .machine-board *,
-.screen--machine[data-paused="true"] .tachometer-gauge { animation-play-state: paused !important; }
+.screen--machine[data-paused="true"] .tachometer-gauge,
+.screen--machine[data-paused="true"] .summary-overall,
+.screen--machine[data-paused="true"] .machine-alert { animation-play-state: paused !important; }
 
 .screen {
   overflow-x: hidden;
