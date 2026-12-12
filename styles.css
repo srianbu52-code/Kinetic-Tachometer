@@ -1281,6 +1281,8 @@ button { color: inherit; }
 .machine-alert > span { color: #ffb36b; font-size: 13px; }
 .machine-alert b { font-size: 9px; letter-spacing: .16em; }
 .machine-alert small { color: #c6838c; font-size: 7px; letter-spacing: .1em; }
+.machine-alert[data-state="warning"] { border-color: rgba(255, 170, 87, .78); background: rgba(45, 28, 14, .94); color: #ffbd72; box-shadow: 0 0 18px rgba(255, 157, 67, .2); }
+.machine-alert[data-state="warning"] small { color: #e0b278; }
 @keyframes overload-pulse { to { filter: brightness(1.35); box-shadow: 0 0 24px rgba(255, 50, 79, .48); } }
 
 @media (max-width: 820px) {
@@ -1397,24 +1399,24 @@ button { color: inherit; }
 .game-shell.motion-off .gravity-support-axis { transition: none; }
 
 .machine-label--center { display: none; }
-#machine-art:not([data-level="3"]) #wheel-center,
-#machine-art:not([data-level="3"]) #coupling-gear-secondary,
-#machine-art:not([data-level="3"]) #gravity-support-c { display: none; }
-.screen--machine:not([data-level="3"]) #gauge-c { display: none; }
-.screen--machine[data-level="3"] .machine-hud {
+#machine-art:not([data-level="3"]):not([data-level="4"]) #wheel-center,
+#machine-art:not([data-level="3"]):not([data-level="4"]) #coupling-gear-secondary,
+#machine-art:not([data-level="3"]):not([data-level="4"]) #gravity-support-c { display: none; }
+.screen--machine:not([data-level="3"]):not([data-level="4"]) #gauge-c { display: none; }
+.screen--machine:is([data-level="3"], [data-level="4"]) .machine-hud {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: minmax(0, 1fr) 46px;
   gap: 3px;
 }
-.screen--machine[data-level="3"] #gauge-a { grid-column: 1; grid-row: 1; }
-.screen--machine[data-level="3"] #gauge-b { grid-column: 2; grid-row: 1; }
-.screen--machine[data-level="3"] #gauge-c { grid-column: 3; grid-row: 1; }
-.screen--machine[data-level="3"] .tachometer-gauge {
+.screen--machine:is([data-level="3"], [data-level="4"]) #gauge-a { grid-column: 1; grid-row: 1; }
+.screen--machine:is([data-level="3"], [data-level="4"]) #gauge-b { grid-column: 2; grid-row: 1; }
+.screen--machine:is([data-level="3"], [data-level="4"]) #gauge-c { grid-column: 3; grid-row: 1; }
+.screen--machine:is([data-level="3"], [data-level="4"]) .tachometer-gauge {
   grid-template-rows: 12px 100px 17px 10px 10px;
   padding: 2px 5px;
 }
-.screen--machine[data-level="3"] .tachometer-dial { width: 100px; height: 100px; }
-.screen--machine[data-level="3"] .machine-summary {
+.screen--machine:is([data-level="3"], [data-level="4"]) .tachometer-dial { width: 100px; height: 100px; }
+.screen--machine:is([data-level="3"], [data-level="4"]) .machine-summary {
   grid-column: 1 / -1;
   grid-row: 2;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1422,14 +1424,14 @@ button { color: inherit; }
   gap: 0 12px;
   padding: 2px 12px;
 }
-.screen--machine[data-level="3"] .wind-system { grid-column: 1; grid-row: 1; }
-.screen--machine[data-level="3"] .gravity-system { grid-column: 2; grid-row: 1; }
-.screen--machine[data-level="3"] .summary-overall { grid-column: 1; grid-row: 2; }
-.screen--machine[data-level="3"] .summary-sync { grid-column: 2; grid-row: 2; }
-.screen--machine[data-level="3"] .summary-speed,
-.screen--machine[data-level="3"] .summary-target,
-.screen--machine[data-level="3"] .machine-rpm-track,
-.screen--machine[data-level="3"] .summary-safe-band { display: none; }
+.screen--machine:is([data-level="3"], [data-level="4"]) .wind-system { grid-column: 1; grid-row: 1; }
+.screen--machine:is([data-level="3"], [data-level="4"]) .gravity-system { grid-column: 2; grid-row: 1; }
+.screen--machine:is([data-level="3"], [data-level="4"]) .summary-overall { grid-column: 1; grid-row: 2; }
+.screen--machine:is([data-level="3"], [data-level="4"]) .summary-sync { grid-column: 2; grid-row: 2; }
+.screen--machine:is([data-level="3"], [data-level="4"]) .summary-speed,
+.screen--machine:is([data-level="3"], [data-level="4"]) .summary-target,
+.screen--machine:is([data-level="3"], [data-level="4"]) .machine-rpm-track,
+.screen--machine:is([data-level="3"], [data-level="4"]) .summary-safe-band { display: none; }
 .summary-sync {
   display: none;
   align-self: center;
@@ -1439,16 +1441,17 @@ button { color: inherit; }
   letter-spacing: .12em;
   text-align: center;
 }
-.screen--machine[data-level="3"] .summary-sync { display: block; }
+.screen--machine:is([data-level="3"], [data-level="4"]) .summary-sync { display: block; }
 .summary-sync[data-state="drift"] { color: #ffb264; }
-.screen--machine[data-level="3"] .machine-label--center { display: grid; left: 50%; text-align: center; transform: translate(-50%, -50%); }
-.machine-board[data-level="3"] {
+.screen--machine:is([data-level="3"], [data-level="4"]) .machine-label--center { display: grid; left: 50%; text-align: center; transform: translate(-50%, -50%); }
+.machine-board[data-level="3"],
+.machine-board[data-level="4"] {
   border-color: rgba(235, 183, 91, .35);
   background:
     radial-gradient(ellipse at center, rgba(52, 48, 34, .4), rgba(11, 16, 23, .28) 66%),
     linear-gradient(145deg, rgba(39, 31, 24, .45), rgba(8, 13, 20, .7));
 }
-.machine-board[data-level="3"]::before {
+.machine-board:is([data-level="3"], [data-level="4"])::before {
   opacity: .31;
   background-image:
     linear-gradient(rgba(231, 189, 113, .09) 1px, transparent 1px),
@@ -1456,7 +1459,7 @@ button { color: inherit; }
     radial-gradient(ellipse at center, rgba(75, 181, 222, .12), transparent 72%);
   background-size: 28px 28px, 28px 28px, 100% 100%;
 }
-.machine-board[data-level="3"]::after { border-color: rgba(230, 183, 95, .25); }
+.machine-board:is([data-level="3"], [data-level="4"])::after { border-color: rgba(230, 183, 95, .25); }
 .wind-system[data-state="trap"] { color: #e08bff; }
 .wind-system[data-warning="trap"] .wind-warning { color: #e8a4ff; }
 .machine-art[data-wind="trap"] .wind-stream,
@@ -1465,54 +1468,54 @@ button { color: inherit; }
 .machine-art[data-wind="trap"] .wind-stream { stroke-dasharray: 4 10; }
 
 @media (max-width: 820px) {
-  .screen--machine[data-level="3"] .tachometer-gauge {
+  .screen--machine:is([data-level="3"], [data-level="4"]) .tachometer-gauge {
     grid-template-rows: 12px 88px 16px 10px 10px;
   }
-  .screen--machine[data-level="3"] .tachometer-dial { width: 88px; height: 88px; }
-  .screen--machine[data-level="3"] .machine-hud { grid-template-rows: minmax(0, 1fr) 46px; }
+  .screen--machine:is([data-level="3"], [data-level="4"]) .tachometer-dial { width: 88px; height: 88px; }
+  .screen--machine:is([data-level="3"], [data-level="4"]) .machine-hud { grid-template-rows: minmax(0, 1fr) 46px; }
 }
 
 @media (max-width: 560px) {
-  .screen--machine[data-level="3"] .machine-shell { grid-template-rows: 54px 198px minmax(0, 1fr) 105px; }
-  .screen--machine[data-level="3"] .machine-hud {
+  .screen--machine:is([data-level="3"], [data-level="4"]) .machine-shell { grid-template-rows: 54px 198px minmax(0, 1fr) 105px; }
+  .screen--machine:is([data-level="3"], [data-level="4"]) .machine-hud {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-rows: 132px 62px;
     gap: 0 2px;
     padding: 0 2px;
   }
-  .screen--machine[data-level="3"] .tachometer-gauge {
+  .screen--machine:is([data-level="3"], [data-level="4"]) .tachometer-gauge {
     grid-template-rows: 12px 66px 16px 10px 10px;
     padding: 1px 2px;
     border: 0;
   }
-  .screen--machine[data-level="3"] .tachometer-dial { width: 66px; height: 66px; }
-  .screen--machine[data-level="3"] .gauge-header h3 { font-size: 7px; letter-spacing: .04em; }
-  .screen--machine[data-level="3"] .gauge-header > span { display: none; }
-  .screen--machine[data-level="3"] .gauge-readout { gap: 2px; }
-  .screen--machine[data-level="3"] .gauge-readout strong { min-width: 34px; font-size: 15px; }
-  .screen--machine[data-level="3"] .gauge-readout span,
-  .screen--machine[data-level="3"] .gauge-limit,
-  .screen--machine[data-level="3"] .gauge-status { font-size: 5px; letter-spacing: .02em; }
-  .screen--machine[data-level="3"] .machine-summary {
+  .screen--machine:is([data-level="3"], [data-level="4"]) .tachometer-dial { width: 66px; height: 66px; }
+  .screen--machine:is([data-level="3"], [data-level="4"]) .gauge-header h3 { font-size: 7px; letter-spacing: .04em; }
+  .screen--machine:is([data-level="3"], [data-level="4"]) .gauge-header > span { display: none; }
+  .screen--machine:is([data-level="3"], [data-level="4"]) .gauge-readout { gap: 2px; }
+  .screen--machine:is([data-level="3"], [data-level="4"]) .gauge-readout strong { min-width: 34px; font-size: 15px; }
+  .screen--machine:is([data-level="3"], [data-level="4"]) .gauge-readout span,
+  .screen--machine:is([data-level="3"], [data-level="4"]) .gauge-limit,
+  .screen--machine:is([data-level="3"], [data-level="4"]) .gauge-status { font-size: 5px; letter-spacing: .02em; }
+  .screen--machine:is([data-level="3"], [data-level="4"]) .machine-summary {
     grid-template-rows: 28px 28px;
     gap: 0 5px;
     padding: 1px 4px;
     border-top: 1px solid rgba(167, 193, 214, .1);
   }
-  .screen--machine[data-level="3"] .wind-system { grid-template-rows: 14px 12px; }
-  .screen--machine[data-level="3"] .gravity-system {
+  .screen--machine:is([data-level="3"], [data-level="4"]) .wind-system { grid-template-rows: 14px 12px; }
+  .screen--machine:is([data-level="3"], [data-level="4"]) .gravity-system {
     grid-template-columns: 17px auto auto minmax(0, 1fr);
     gap: 0 3px;
     padding: 0 2px;
   }
-  .screen--machine[data-level="3"] .summary-overall { justify-self: center; font-size: 6px; letter-spacing: .04em; }
-  .screen--machine[data-level="3"] .summary-sync { font-size: 6px; letter-spacing: .04em; }
-  .screen--machine[data-level="3"] .machine-label--center { top: 50%; }
+  .screen--machine:is([data-level="3"], [data-level="4"]) .summary-overall { justify-self: center; font-size: 6px; letter-spacing: .04em; }
+  .screen--machine:is([data-level="3"], [data-level="4"]) .summary-sync { font-size: 6px; letter-spacing: .04em; }
+  .screen--machine:is([data-level="3"], [data-level="4"]) .machine-label--center { top: 50%; }
 }
 
 @media (max-width: 360px) {
-  .screen--machine[data-level="3"] .tachometer-dial { width: 58px; height: 58px; }
-  .screen--machine[data-level="3"] .machine-summary { grid-template-rows: 28px 28px; }
+  .screen--machine:is([data-level="3"], [data-level="4"]) .tachometer-dial { width: 58px; height: 58px; }
+  .screen--machine:is([data-level="3"], [data-level="4"]) .machine-summary { grid-template-rows: 28px 28px; }
 }
 .game-shell.motion-off .machine-board.is-gravity-shifting .gravity-wave,
 .game-shell.motion-off .gravity-system[data-phase="incoming"] .gravity-feedback,

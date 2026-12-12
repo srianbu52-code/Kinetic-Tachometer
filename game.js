@@ -60,7 +60,7 @@
 
   function layoutMachine() {
     const stacked = window.matchMedia("(max-width: 560px)").matches;
-    const triad = machineBoard.dataset.level === "3";
+    const triad = machineBoard.dataset.level === "3" || machineBoard.dataset.level === "4";
     const layout = triad
       ? stacked
         ? {
@@ -182,7 +182,7 @@
         };
 
     machineSvg.setAttribute("viewBox", layout.viewBox);
-    machineSvg.dataset.level = triad ? "3" : "2";
+    machineSvg.dataset.level = machineBoard.dataset.level || "2";
     machineBoard.classList.toggle("is-stacked", stacked);
     setRequiredSvg("#wheel-left", "transform", layout.left);
     setRequiredSvg("#wheel-center", "transform", layout.center);
@@ -483,6 +483,7 @@
   const levelFourStatus = stage.querySelector("#level-four-status");
   const levelFourDescription = stage.querySelector("#level-four-description");
   const levelFourLock = stage.querySelector("#level-four-lock");
+  const levelFourOpenButton = stage.querySelector("#level-four-open");
   const levelsKicker = stage.querySelector("#levels-kicker");
   const levelsAvailableCount = stage.querySelector("#levels-available-count");
   const leftRotor = machineSvg.querySelector("#wheel-left .machine-rotor");
@@ -518,6 +519,7 @@
   const overallStateReadout = stage.querySelector("#machine-overall-state");
   const overallStateLabel = stage.querySelector("#machine-overall-label");
   const machineAlert = stage.querySelector("#machine-alert");
+  const machineAlertLabel = machineAlert?.querySelector("b");
   const machineAlertDetail = machineAlert?.querySelector("small");
   const controlEyebrow = stage.querySelector(".control-eyebrow");
   const selectedActionReadout = stage.querySelector("#selected-action");
@@ -550,6 +552,7 @@
   const LEVEL_ONE_SURVIVAL_SECONDS = 30;
   const LEVEL_TWO_SURVIVAL_SECONDS = 45;
   const LEVEL_THREE_SURVIVAL_SECONDS = 60;
+  const LEVEL_FOUR_SURVIVAL_SECONDS = 75;
   const TUTORIAL_STEPS = [
     { name: "UNDERSTAND THE MACHINE" },
     { name: "LEARN ACCELERATION" },
@@ -663,6 +666,46 @@
         initialGustIntensity: 0.78,
         gustIncreasePerCycle: 0.04,
         initialLullIntensity: 0.12,
+        lullDecreasePerCycle: 0.01,
+        resistanceMultiplier: 1.45,
+        resistanceSensitivity: 0.55,
+      },
+    },
+    4: {
+      id: 4,
+      title: "GRAVITY SHIFT",
+      modeLabel: "ROTATING GRAVITY CHAMBER",
+      survivalSeconds: LEVEL_FOUR_SURVIVAL_SECONDS,
+      wheelLimits: {
+        left: { safeMin: 210, safeMax: 330, redline: 420 },
+        center: { safeMin: 190, safeMax: 310, redline: 420 },
+        right: { safeMin: 220, safeMax: 340, redline: 420 },
+      },
+      rangeGraceSeconds: 1.65,
+      stallFailSeconds: 7,
+      redlineFailSeconds: 1.75,
+      scoreBase: 14000,
+      actionPenalty: 120,
+      breakPenalty: 900,
+      threeStarActions: 48,
+      twoStarActions: 68,
+      twoStarBreaks: 2,
+      wind: {
+        fixed: false,
+        accelerationMultiplier: 0.52,
+        intensityRampPerSecond: 0.24,
+        durations: {
+          normal: 8,
+          "gust-warning": 3,
+          gust: 7,
+          "lull-warning": 3,
+          lull: 9,
+          recovering: 5,
+        },
+        minimumNormalDuration: 6,
+        initialGustIntensity: 0.82,
+        gustIncreasePerCycle: 0.025,
+        initialLullIntensity: 0.1,
         lullDecreasePerCycle: 0.01,
         resistanceMultiplier: 1.45,
         resistanceSensitivity: 0.55,
@@ -829,6 +872,7 @@
       !(levelFourStatus instanceof HTMLElement) ||
       !(levelFourDescription instanceof HTMLElement) ||
       !(levelFourLock instanceof HTMLElement) ||
+      !(levelFourOpenButton instanceof HTMLButtonElement) ||
       !(levelsKicker instanceof HTMLElement) ||
       !(levelsAvailableCount instanceof HTMLElement) ||
       !(leftRotor instanceof SVGGElement) ||
@@ -865,6 +909,7 @@
       !(overallStateReadout instanceof HTMLElement) ||
       !(overallStateLabel instanceof HTMLElement) ||
       !(machineAlert instanceof HTMLElement) ||
+      !(machineAlertLabel instanceof HTMLElement) ||
       !(machineAlertDetail instanceof HTMLElement) ||
       !(controlEyebrow instanceof HTMLElement) ||
       !(selectedActionReadout instanceof HTMLElement) ||
@@ -898,12 +943,16 @@
     return LEVEL_CONFIGS[levelRun.id] || LEVEL_CONFIGS[1];
   }
 
+  function usesThreeFlywheels() {
+    return levelRun.id === 3 || levelRun.id === 4;
+  }
+
   function getWheelLimits() {
     return getActiveLevelConfig().wheelLimits;
   }
 
   function getActiveWheels() {
-    return levelRun.id === 3
+    return usesThreeFlywheels()
       ? [
           { rpmKey: "leftRPM", limitKey: "left", gauge: gauges.left, label: "A" },
           { rpmKey: "centerRPM", limitKey: "center", gauge: gauges.right, label: "B" },
@@ -920,7 +969,7 @@
   }
 
   function getCouplingErrors() {
-    return levelRun.id === 3
+    return usesThreeFlywheels()
       ? [
           Math.abs(flywheelSpeed.centerRPM - flywheelSpeed.leftRPM * COUPLING_RATIO),
           Math.abs(flywheelSpeed.rightRPM - flywheelSpeed.centerRPM * COUPLING_RATIO),
@@ -1006,19 +1055,19 @@
         const waiting = awaitingSafeRange;
         const failed = levelRun.mode === "failed";
         const outOfRange = (surviving || failed) && !areFlywheelsSafe();
-        const wheelCount = levelRun.id === 3 ? "ALL THREE FLYWHEELS" : "BOTH FLYWHEELS";
+        const wheelCount = usesThreeFlywheels() ? "ALL THREE FLYWHEELS" : "BOTH FLYWHEELS";
         let message = `HOLD ${wheelCount} IN THEIR SAFE BANDS FOR ${config.survivalSeconds} SECONDS.`;
         let state = "IN SAFE BANDS";
         if (waiting) {
-          message = levelRun.id === 3
+          message = usesThreeFlywheels()
             ? "A ADDS TORQUE · S SYNCHRONIZES NEAR THE SAFE BAND · D BRAKES ABOVE SAFE RPM. ENTER ALL THREE GREEN BANDS."
-            : `USE THE CRANK TO ENTER ${levelRun.id === 3 ? "ALL THREE" : "BOTH"} SAFE BANDS; THE ${config.survivalSeconds}-SECOND HOLD STARTS AUTOMATICALLY.`;
+            : `USE THE CRANK TO ENTER BOTH SAFE BANDS; THE ${config.survivalSeconds}-SECOND HOLD STARTS AUTOMATICALLY.`;
           state = "WAITING FOR SAFE RPM";
         } else if (failed) {
           message = `RUN ENDED · ${levelRun.failureReason}`;
           state = "RUN ENDED";
         } else if (outOfRange) {
-          message = `SAFE BAND LOST · RECOVER ${levelRun.id === 3 ? "ALL THREE" : "BOTH"} RPMs; THE HOLD RESETS AFTER A BRIEF GRACE.`;
+          message = `SAFE BAND LOST · RECOVER ${usesThreeFlywheels() ? "ALL THREE" : "BOTH"} RPMs; THE HOLD RESETS AFTER A BRIEF GRACE.`;
           state = "RECOVER SAFE BANDS";
         }
         const elapsed = Math.min(levelRun.safeSeconds, config.survivalSeconds);
@@ -1031,7 +1080,7 @@
         survivalFill.style.transform = `scaleX(${progress})`;
         updateText(survivalTimeReadout, `${formatClock(elapsed)} / ${formatClock(config.survivalSeconds)}`);
         updateText(survivalStateReadout, state);
-        updateText(survivalLabel, levelRun.id === 3 ? "WIND TRAP HOLD" : levelRun.id === 2 ? "GEAR HOLD" : "SAFE HOLD");
+        updateText(survivalLabel, levelRun.id === 4 ? "GRAVITY SHIFT HOLD" : levelRun.id === 3 ? "WIND TRAP HOLD" : levelRun.id === 2 ? "GEAR HOLD" : "SAFE HOLD");
         updateText(controlEyebrow, waiting && levelRun.id === 1 ? "TUTORIAL COMPLETE" : `LEVEL 0${config.id} · OBJECTIVE`);
         updateText(selectedActionReadout, waiting ? "SAFE ENTRY" : "SURVIVAL RUN");
         updateText(feedbackText, message);
@@ -1084,7 +1133,7 @@
     updateText(
       levelResultMessage,
       completed
-        ? `${levelRun.id === 3 ? "All three flywheels" : "Both flywheels"} held their individual safe bands for ${config.survivalSeconds} seconds.`
+        ? `${usesThreeFlywheels() ? "All three flywheels" : "Both flywheels"} held their individual safe bands for ${config.survivalSeconds} seconds.`
         : levelRun.failureReason,
     );
     resultStars.hidden = !completed;
@@ -1101,7 +1150,7 @@
           config.scoreBase -
           levelRun.acceptedActions * config.actionPenalty -
           levelRun.rangeBreaks * config.breakPenalty +
-          (levelRun.id === 3 ? levelRun.safeSeconds * 30 : 0),
+          (usesThreeFlywheels() ? levelRun.safeSeconds * 30 : 0),
         ),
       );
       resultStars.dataset.stars = String(stars);
@@ -1114,7 +1163,7 @@
       ? completed ? "REPLAY LEVEL" : "TRY AGAIN"
       : "RETRY LEVEL";
     updateText(resultRetryButton, retryLabel);
-    resultNextButton.hidden = !completed;
+    resultNextButton.hidden = !completed || config.id === 4;
     levelResultTitle.focus({ preventScroll: true });
   }
 
@@ -1134,8 +1183,9 @@
     levelFourCard.classList.add("level-card--available");
     levelFourCard.setAttribute("aria-label", "Sector 04, unlocked");
     updateText(levelFourStatus, "UNLOCKED");
-    updateText(levelFourDescription, "Unlocked by completing The Wind Trap. Its operation sequence is not yet available.");
+    updateText(levelFourDescription, "Rotate gravity while balancing three coupled flywheels through changing gusts and lulls.");
     levelFourLock.hidden = true;
+    levelFourOpenButton.hidden = false;
     updateText(levelsAvailableCount, "04 AVAILABLE");
   }
 
@@ -1161,7 +1211,7 @@
     const awaitingSafeRange = levelRun.mode === "await-safe";
     if (
       levelRun.mode !== "survival" &&
-      !(levelRun.id === 3 && awaitingSafeRange)
+      !(usesThreeFlywheels() && awaitingSafeRange)
     ) return;
 
     const activeWheels = getActiveWheels();
@@ -1444,7 +1494,11 @@
       : gravity.actionCount === GRAVITY_ACTIONS_PER_SHIFT - 1
         ? "incoming"
         : "steady";
-    const countLabel = fixedDown ? "FIXED" : `${gravity.actionCount}/${GRAVITY_ACTIONS_PER_SHIFT}`;
+    const countLabel = fixedDown
+      ? "FIXED"
+      : levelRun.id === 4 && gravity.isShifting && gravity.actionCount === 0
+        ? `${GRAVITY_ACTIONS_PER_SHIFT}/${GRAVITY_ACTIONS_PER_SHIFT}`
+        : `${gravity.actionCount}/${GRAVITY_ACTIONS_PER_SHIFT}`;
     gravityWidget.dataset.direction = direction.key;
     gravityWidget.dataset.phase = fixedDown ? "steady" : phase;
     machineBoard.dataset.gravity = direction.key;
@@ -1458,7 +1512,7 @@
       "aria-label",
       fixedDown
         ? "Gravity is fixed downward for this level"
-        : `${gravity.actionCount} of ${GRAVITY_ACTIONS_PER_SHIFT} valid actions${phase === "incoming" ? "; gravity shift incoming" : ""}`,
+        : `${levelRun.id === 4 && gravity.isShifting && gravity.actionCount === 0 ? GRAVITY_ACTIONS_PER_SHIFT : gravity.actionCount} of ${GRAVITY_ACTIONS_PER_SHIFT} valid actions${phase === "incoming" ? "; gravity shift incoming" : gravity.isShifting ? "; gravity shifted" : ""}`,
     );
     updateText(gravityDirectionReadout, fixedDown ? "DOWN" : direction.label);
     updateText(gravityCounterReadout, countLabel);
@@ -1466,12 +1520,14 @@
   }
 
   function recordGravityAction() {
-    if (levelRun.mode !== "inactive" || levelRun.id === 3) return;
+    if (levelRun.mode === "inactive" || levelRun.id !== 4) return;
 
     gravity.actionCount += 1;
     if (gravity.actionCount < GRAVITY_ACTIONS_PER_SHIFT) {
       gravity.feedback = gravity.actionCount === GRAVITY_ACTIONS_PER_SHIFT - 1
-        ? "SHIFT INCOMING"
+        ? levelRun.id === 4
+          ? `SHIFT TO ${GRAVITY_DIRECTIONS[(gravity.directionIndex + 1) % GRAVITY_DIRECTIONS.length].label} IN 1 ACTION`
+          : "SHIFT INCOMING"
         : "FIELD STABLE";
       renderGravityState();
       return;
@@ -1618,13 +1674,19 @@
     updateText(machineTitleReadout, config.title);
     updateText(
       machineArtTitleReadout,
-      config.id === 3 ? "Wind Trap three-flywheel assembly" : "Induction chamber twin-flywheel assembly",
+      config.id === 4
+        ? "Gravity Shift three-flywheel assembly"
+        : config.id === 3
+          ? "Wind Trap three-flywheel assembly"
+          : "Induction chamber twin-flywheel assembly",
     );
     updateText(
       machineArtDescriptionReadout,
-      config.id === 3
-        ? "Three coupled brass flywheels with glowing energy cores connect through two golden gears and a shared shaft, surrounded by animated storm streams and turbines."
-        : "Two rotating brass flywheels turn around blue and violet energy cores, linked by a central gear and drive shaft, with wind turbines, directional wind streams, and a working crank arm.",
+      config.id === 4
+        ? "Three coupled brass flywheels and golden gears keep spinning as the gravity field rotates clockwise through four directions; changing wind gusts and lulls sweep the chamber."
+        : config.id === 3
+          ? "Three coupled brass flywheels with glowing energy cores connect through two golden gears and a shared shaft, surrounded by animated storm streams and turbines."
+          : "Two rotating brass flywheels turn around blue and violet energy cores, linked by a central gear and drive shaft, with wind turbines, directional wind streams, and a working crank arm.",
     );
     updateText(
       machineBoardCaption,
@@ -1632,18 +1694,20 @@
         ? "INDUCTION BAY // TRAINING RIG"
         : config.id === 2
           ? "FACTORY BAY // GEAR PRESSURE"
-          : "WIND TRAP // TRIPLE-DRIVE CHAMBER",
+          : config.id === 3
+            ? "WIND TRAP // TRIPLE-DRIVE CHAMBER"
+            : "GRAVITY SHIFT // ROTATING-FIELD CHAMBER",
     );
-    machineCenterLabel.hidden = config.id !== 3;
-    machineRightLabelDetail.textContent = config.id === 3 ? "THIRD FLYWHEEL" : "SECONDARY FLYWHEEL";
-    updateText(machineRightLabel, config.id === 3 ? "DRIVE C" : "DRIVE B");
+    machineCenterLabel.hidden = !usesThreeFlywheels();
+    machineRightLabelDetail.textContent = usesThreeFlywheels() ? "THIRD FLYWHEEL" : "SECONDARY FLYWHEEL";
+    updateText(machineRightLabel, usesThreeFlywheels() ? "DRIVE C" : "DRIVE B");
     updateText(
       machineSafeRangeReadout,
-      config.id !== 3 &&
+      !usesThreeFlywheels() &&
         wheelLimits.left.safeMin === wheelLimits.right.safeMin &&
         wheelLimits.left.safeMax === wheelLimits.right.safeMax
         ? formatSafeBand(wheelLimits.left)
-        : config.id === 3
+        : usesThreeFlywheels()
           ? `A ${wheelLimits.left.safeMin}—${wheelLimits.left.safeMax} · B ${wheelLimits.center.safeMin}—${wheelLimits.center.safeMax} · C ${wheelLimits.right.safeMin}—${wheelLimits.right.safeMax}`
           : `A ${wheelLimits.left.safeMin}—${wheelLimits.left.safeMax} · B ${wheelLimits.right.safeMin}—${wheelLimits.right.safeMax}`,
     );
@@ -1653,14 +1717,14 @@
     renderGauge(gauges.left, flywheelSpeed.leftRPM, wheelLimits.left, physics.hasBeenDriven);
     renderGauge(
       gauges.right,
-      config.id === 3 ? flywheelSpeed.centerRPM : flywheelSpeed.rightRPM,
-      config.id === 3 ? wheelLimits.center : wheelLimits.right,
+      usesThreeFlywheels() ? flywheelSpeed.centerRPM : flywheelSpeed.rightRPM,
+      usesThreeFlywheels() ? wheelLimits.center : wheelLimits.right,
       physics.hasBeenDriven,
     );
     renderGauge(
       gauges.third,
-      config.id === 3 ? flywheelSpeed.rightRPM : 0,
-      config.id === 3 ? wheelLimits.right : WHEEL_LIMITS.center,
+      usesThreeFlywheels() ? flywheelSpeed.rightRPM : 0,
+      usesThreeFlywheels() ? wheelLimits.right : WHEEL_LIMITS.center,
       physics.hasBeenDriven,
     );
 
@@ -1693,15 +1757,27 @@
       flywheelSpeed[wheel.rpmKey] > wheelLimits[wheel.limitKey].safeMax,
     )) {
       stateLabel = "HIGH PRESSURE";
-    }     else if (isInSafeRange && gearSlip <= 8) stateLabel = config.id === 3 ? "SYNCHRONIZED" : "STABLE";
+    }         else if (isInSafeRange && gearSlip <= 8) stateLabel = usesThreeFlywheels() ? "SYNCHRONIZED" : "STABLE";
     else if (physics.hasBeenDriven && peakRpm > 1) stateLabel = "COASTING";
     else if (physics.hasBeenDriven) stateLabel = "STALLED";
     const stateTone = MACHINE_STATE_TONES[stateLabel] || "active";
     if (overallStateReadout.dataset.state !== stateTone) overallStateReadout.dataset.state = stateTone;
     updateText(overallStateLabel, stateLabel);
-    machineAlert.hidden = overloadedWheels.length === 0;
+    const approachingRedlineWheel = activeWheels.find((wheel) =>
+      flywheelSpeed[wheel.rpmKey] >= RPM_LIMITS.warning,
+    );
+    const showRpmWarning = config.id === 4 && approachingRedlineWheel !== undefined;
+    machineAlert.hidden = overloadedWheels.length === 0 && !showRpmWarning;
+    machineAlert.dataset.state = overloadedWheels.length > 0 ? "overload" : showRpmWarning ? "warning" : "stable";
     if (overloadedWheels.length > 0) {
+      updateText(machineAlertLabel, "OVERLOAD");
       updateText(machineAlertDetail, `${overloadedWheels.join(" + ")} RPM // REDLINE EXCEEDED`);
+    } else if (showRpmWarning && approachingRedlineWheel) {
+      updateText(machineAlertLabel, "RPM WARNING");
+      updateText(
+        machineAlertDetail,
+        `FLYWHEEL ${approachingRedlineWheel.label} ${formatRpm(flywheelSpeed[approachingRedlineWheel.rpmKey])} RPM // APPROACHING REDLINE`,
+      );
     }
 
     machineBoard.classList.toggle("is-accelerating", physics.driveImpulseRPM > 0);
@@ -1718,7 +1794,7 @@
     const leftSpeed = flywheelSpeed.leftRPM * VISUAL_DEGREES_PER_RPM_SECOND;
     const centerSpeed = flywheelSpeed.centerRPM * VISUAL_DEGREES_PER_RPM_SECOND;
     const rightSpeed = flywheelSpeed.rightRPM * VISUAL_DEGREES_PER_RPM_SECOND;
-    const idlerSpeed = levelRun.id === 3
+    const idlerSpeed = usesThreeFlywheels()
       ? -(flywheelSpeed.leftRPM + flywheelSpeed.centerRPM) * VISUAL_DEGREES_PER_RPM_SECOND / 2
       : -(flywheelSpeed.leftRPM + flywheelSpeed.rightRPM) * VISUAL_DEGREES_PER_RPM_SECOND;
     const secondaryIdlerSpeed = -(flywheelSpeed.centerRPM + flywheelSpeed.rightRPM) *
@@ -1759,8 +1835,10 @@
     const leftDrag = bearingDrag(leftRPM);
     const centerDrag = bearingDrag(centerRPM);
     const rightDrag = bearingDrag(rightRPM);
-    const windAcceleration = wind.intensity * WIND_MAX_INPUT_RPM_PER_SECOND;
-    const triadActive = levelRun.id === 3;
+    const windAcceleration = wind.intensity *
+      WIND_MAX_INPUT_RPM_PER_SECOND *
+      (getActiveLevelConfig().wind.accelerationMultiplier ?? 1);
+    const triadActive = usesThreeFlywheels();
     const leftWind = triadActive ? windAcceleration * 1.05 : windAcceleration;
     const centerWind = triadActive ? windAcceleration * 0.74 : 0;
     const rightWind = triadActive ? windAcceleration * 0.48 : 0;
@@ -1940,7 +2018,7 @@
         physics.driveImpulseRPM + ACCELERATION_STEP_RPM,
       );
       physics.hasBeenDriven = true;
-      message = levelRun.id === 3
+      message = usesThreeFlywheels()
         ? "TORQUE APPLIED · DRIVE A → B → C"
         : "TORQUE APPLIED · DRIVE A → LINKED DRIVE B";
       tone = "blue";
@@ -1952,7 +2030,7 @@
       const safeTargetMin = Math.max(...activeLimits.map((limits) => limits.safeMin));
       const safeTargetMax = Math.min(...activeLimits.map((limits) => limits.safeMax));
       const targetMargin = Math.min(40, (safeTargetMax - safeTargetMin) / 2);
-      const needsTorque = levelRun.id === 3 &&
+      const needsTorque = usesThreeFlywheels() &&
         currentRpm < safeTargetMin - STABILIZER_ENGAGEMENT_MARGIN_RPM;
       physics.driveImpulseRPM = 0;
       physics.pressureReleaseSeconds = 0;
@@ -2080,31 +2158,43 @@
     if (!config) throw new Error(`Unknown Kinetic Tachometer briefing: ${levelId}`);
 
     updateText(briefingKicker,
-      `LEVEL 0${levelId} BRIEFING · ${levelId === 1 ? "TRAINING CHAMBER" : levelId === 2 ? "FACTORY CHAMBER" : "WIND TRAP CHAMBER"}`,
+      `LEVEL 0${levelId} BRIEFING · ${levelId === 1 ? "TRAINING CHAMBER" : levelId === 2 ? "FACTORY CHAMBER" : levelId === 3 ? "WIND TRAP CHAMBER" : "ROTATING-GRAVITY CHAMBER"}`,
     );
     updateText(briefingTitle, config.title);
     updateText(briefingVisualLabel, `CORE // 0${levelId}`);
     updateText(briefingEyebrow, levelId === 1
       ? "MECHANICAL TRAINING PROTOCOL"
-      : levelId === 2 ? "WIND LOAD PROTOCOL" : "TRIPLE-DRIVE WIND TRAP");
+      : levelId === 2
+        ? "WIND LOAD PROTOCOL"
+        : levelId === 3
+          ? "TRIPLE-DRIVE WIND TRAP"
+          : "ROTATING-GRAVITY PROTOCOL");
     updateText(briefingSubtitle, levelId === 1
       ? "Master the first rotation."
-      : levelId === 2 ? "Ride the gear pressure." : "Master the storm-driven gear train.");
+      : levelId === 2
+        ? "Ride the gear pressure."
+        : levelId === 3
+          ? "Master the storm-driven gear train."
+          : "Keep the machine turning as gravity shifts.");
     updateText(briefingDescription, levelId === 1
       ? "Learn to drive, balance, and safely brake two linked flywheels in the induction chamber."
       : levelId === 2
         ? "Operate the same coupled flywheel machine as rising gusts and wind lulls push against the gear train."
-        : "A adds torque to Drive A and the coupled gears transfer it through B and C. Once the rotors are near the green band, S engages an eight-second stabilizer to synchronize and hold their RPM. D brakes wheels above their safe limits. Traps are warned before they hit.");
+        : levelId === 3
+          ? "A adds torque to Drive A and the coupled gears transfer it through B and C. Once the rotors are near the green band, S engages an eight-second stabilizer to synchronize and hold their RPM. D brakes wheels above their safe limits. Traps are warned before they hit."
+          : "Operate the three coupled flywheels with A, S, and D. Gravity rotates clockwise through Down, Left, Up, and Right after every five valid actions; the next shift is announced at 4/5. Gusts and lulls alter the wind load, so heed the RPM warning before the redline.");
     updateText(briefingConditions, levelId === 1
       ? "Hold both gauges inside their green safe bands for 30 seconds. Training conditions keep wind normal and gravity down."
       : levelId === 2
         ? "Hold both individual safe bands for 45 seconds. Gusts intensify over time; gravity remains down."
-        : "WIN: keep A 205–325, B 180–300, and C 225–345 RPM for 60 seconds. The hold resets after 1.65 seconds outside any band. FAIL: stall a rotor for 7 seconds or cross 420 RPM for 1.75 seconds. Gravity stays fixed down.");
+        : levelId === 3
+          ? "WIN: keep A 205–325, B 180–300, and C 225–345 RPM for 60 seconds. The hold resets after 1.65 seconds outside any band. FAIL: stall a rotor for 7 seconds or cross 420 RPM for 1.75 seconds. Gravity stays fixed down."
+          : "WIN: keep A 210–330, B 190–310, and C 220–340 RPM for 75 seconds. The hold resets after 1.65 seconds outside any band. FAIL: stall a rotor for 7 seconds or cross 420 RPM for 1.75 seconds. Expect a gravity shift every five valid actions.");
     updateText(briefingLevel, `0${levelId} / 04`);
-    updateText(briefingObjective, `${levelId === 3 ? "TRIPLE SAFE HOLD" : "SAFE HOLD"} · ${config.survivalSeconds} SEC`);
-    updateText(briefingCondition, levelId === 1 ? "TRAINING" : levelId === 2 ? "GUSTS & LULLS" : "GUSTS · LULLS · TRAPS");
+    updateText(briefingObjective, `${levelId >= 3 ? "TRIPLE SAFE HOLD" : "SAFE HOLD"} · ${config.survivalSeconds} SEC`);
+    updateText(briefingCondition, levelId === 1 ? "TRAINING" : levelId === 2 ? "GUSTS & LULLS" : levelId === 3 ? "GUSTS · LULLS · TRAPS" : "GRAVITY · GUSTS · LULLS");
     updateText(briefingLaunchLabel, `BEGIN LEVEL 0${levelId}`);
-    briefingLaunchButton.dataset.action = `begin-level-${levelId === 1 ? "one" : levelId === 2 ? "two" : "three"}`;
+    briefingLaunchButton.dataset.action = `begin-level-${["one", "two", "three", "four"][levelId - 1]}`;
     showScreen("briefing");
   }
 
@@ -2141,8 +2231,13 @@
       openLevelBriefing(3);
       return;
     }
-    if (actionName === "begin-level-one" || actionName === "begin-level-two" || actionName === "begin-level-three") {
-      beginLevel(actionName === "begin-level-one" ? 1 : actionName === "begin-level-two" ? 2 : 3);
+    if (actionName === "open-level-four-briefing") {
+      openLevelBriefing(4);
+      return;
+    }
+    if (actionName === "begin-level-one" || actionName === "begin-level-two" || actionName === "begin-level-three" || actionName === "begin-level-four") {
+      const levelId = { one: 1, two: 2, three: 3, four: 4 }[actionName.slice("begin-level-".length)];
+      beginLevel(levelId);
       showScreen("machine");
       return;
     }
@@ -2156,7 +2251,7 @@
         ? "SECTOR 02 · GEAR PRESSURE IS NOW AVAILABLE FROM THIS DIRECTORY."
         : levelRun.id === 2
           ? "SECTOR 03 · THE WIND TRAP IS UNLOCKED AND READY."
-          : "SECTOR 04 · THE SINGULARITY IS UNLOCKED. ITS OPERATION SEQUENCE IS NOT YET AVAILABLE.");
+          : "SECTOR 04 · GRAVITY SHIFT IS UNLOCKED AND READY.");
       return;
     }
     if (actionName === "level-select") {
