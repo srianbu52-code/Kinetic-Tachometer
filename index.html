@@ -131,7 +131,10 @@
                 <span><b id="machine-level-label">LEVEL 01</b> <i></i> <span id="machine-mode-label">TRAINING MODE</span></span>
                 <h2 id="machine-screen-title">THE FIRST ROTATION</h2>
               </div>
-              <button class="close-button" type="button" data-action="home" aria-label="Exit to main menu">×</button>
+              <div class="machine-topbar-actions">
+                <button class="machine-pause" id="machine-pause" type="button" data-action="pause" aria-keyshortcuts="P" aria-pressed="false">PAUSE</button>
+                <button class="close-button" type="button" data-action="home" aria-label="Exit to main menu">×</button>
+              </div>
             </header>
 
             <div class="machine-hud" aria-label="Live flywheel tachometers and machine status">
@@ -469,7 +472,7 @@
                 <strong id="selected-action">AWAITING INPUT</strong>
                 <span class="control-feedback-message" id="control-feedback"><i></i><b>READY TO ENGAGE</b></span>
               </div>
-              <div class="control-buttons" role="group" aria-label="Flywheel controls. Keyboard shortcuts A, S, and D.">
+              <div class="control-buttons" role="group" aria-label="Flywheel controls. Keyboard shortcuts A, S, and D. Press P to pause.">
                 <button class="crank-control crank-control--accelerate" type="button" data-control="accelerate" aria-keyshortcuts="A" aria-pressed="false">
                   <span class="control-key">A</span><strong>ACCELERATE</strong><small>80 RPM IMPULSE</small>
                 </button>
@@ -495,6 +498,19 @@
               </div>
             </section>
           </div>
+          <section class="level-pause" id="level-pause" role="dialog" aria-modal="true" aria-labelledby="level-pause-title" hidden>
+            <div class="level-pause-card">
+              <span class="level-result-kicker">SYSTEM HOLD · OPERATOR PAUSED</span>
+              <h2 id="level-pause-title">PAUSED</h2>
+              <p>Flywheel physics and the survival timer are on hold.</p>
+              <div class="level-result-actions">
+                <button class="result-button result-button--primary" id="pause-resume" type="button" data-action="resume">RESUME</button>
+                <button class="result-button" type="button" data-action="replay-level">RETRY LEVEL</button>
+                <button class="result-button" type="button" data-action="level-select">LEVEL SELECT</button>
+                <button class="result-button" type="button" data-action="home">MAIN MENU</button>
+              </div>
+            </div>
+          </section>
           <section class="level-result" id="level-result" role="dialog" aria-modal="true" aria-labelledby="level-result-title" aria-describedby="level-result-message" hidden>
             <div class="level-result-card">
               <span class="level-result-kicker" id="level-result-kicker">LEVEL 01 · THE FIRST ROTATION</span>
@@ -537,7 +553,7 @@
                 </article>
                 <article class="instruction-card">
                   <span class="instruction-number">03</span><span class="instruction-glyph instruction-glyph--energy" aria-hidden="true">ϟ</span>
-                  <h3>OPERATE THE CRANK</h3><p>A adds torque to Drive A and the shared gears transfer momentum through the active flywheels. Once the rotors approach their green bands, S engages an eight-second stabilizer to synchronize and hold their RPM; use A again to drive out of a lull. D applies controlled braking above a wheel's safe limit. Watch the wind warnings and avoid the 420 RPM redline. Level 3 adds Flywheel C, unstable wind traps, and fixed downward gravity. Level 4 rotates gravity clockwise after every five valid crank actions; follow the direction and counter, and heed the shift and RPM warnings. In the final Kinetic Core, pressure rises and synchronization weakens with each storm cycle.</p>
+                  <h3>OPERATE THE CRANK</h3><p>A adds torque to Drive A and the shared gears transfer momentum through the active flywheels. Once the rotors approach their green bands, S engages an eight-second stabilizer to synchronize and hold their RPM; use A again to drive out of a lull. D applies controlled braking above a wheel's safe limit. Watch the wind warnings and avoid the 420 RPM redline. Level 3 adds Flywheel C, unstable wind traps, and fixed downward gravity. Level 4 rotates gravity clockwise after every five valid crank actions; follow the direction and counter, and heed the shift and RPM warnings. In the final Kinetic Core, pressure rises and synchronization weakens with each storm cycle. Use the PAUSE button or P to stop the physics and survival timer; resume with the on-screen button or P.</p>
                 </article>
               </div>
               <div class="manual-note"><span class="status-dot"></span> CRANK KEYS // A ACCELERATE · S STABILIZE · D RELEASE PRESSURE</div>

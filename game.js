@@ -545,6 +545,9 @@
   const survivalStateReadout = stage.querySelector("#survival-state");
   const levelResult = stage.querySelector("#level-result");
   const levelResultCard = levelResult?.querySelector(".level-result-card");
+  const pauseButton = stage.querySelector("#machine-pause");
+  const pauseOverlay = stage.querySelector("#level-pause");
+  const pauseResumeButton = stage.querySelector("#pause-resume");
   const levelResultKicker = stage.querySelector("#level-result-kicker");
   const levelResultTitle = stage.querySelector("#level-result-title");
   const levelResultMessage = stage.querySelector("#level-result-message");
@@ -846,6 +849,7 @@
   };
   const rotorAngle = { left: 0, center: 0, right: 0, idler: 0, secondaryIdler: 0 };
   let actionLocked = false;
+  let isPaused = false;
   let machineFrameId = 0;
   let previousFrameTime = 0;
   let cooldownTimer = 0;
@@ -985,6 +989,9 @@
       !(survivalStateReadout instanceof HTMLElement) ||
       !(levelResult instanceof HTMLElement) ||
       !(levelResultCard instanceof HTMLElement) ||
+      !(pauseButton instanceof HTMLButtonElement) ||
+      !(pauseOverlay instanceof HTMLElement) ||
+      !(pauseResumeButton instanceof HTMLButtonElement) ||
       !(levelResultKicker instanceof HTMLElement) ||
       !(levelResultTitle instanceof HTMLElement) ||
       !(levelResultMessage instanceof HTMLElement) ||
@@ -1196,6 +1203,10 @@
 
   function displayLevelResult(completed) {
     const config = getActiveLevelConfig();
+    isPaused = false;
+    pauseOverlay.hidden = true;
+    pauseButton.setAttribute("aria-pressed", "false");
+    delete machineScreen.dataset.paused;
     levelResult.hidden = false;
     machineShell.inert = true;
     levelResultCard.dataset.result = completed ? "completed" : "failed";
@@ -1301,10 +1312,7 @@
   function advanceLevelObjective(deltaSeconds) {
     const config = getActiveLevelConfig();
     const awaitingSafeRange = levelRun.mode === "await-safe";
-    if (
-      levelRun.mode !== "survival" &&
-      !(usesThreeFlywheels() && awaitingSafeRange)
-    ) return;
+    if (levelRun.mode !== "survival" && !awaitingSafeRange) return;
 
     const activeWheels = getActiveWheels();
     const overloadedWheel = activeWheels.find((wheel) =>
@@ -1375,7 +1383,11 @@
     gravityEffectTimer = 0;
     gravityFeedbackTimer = 0;
     actionLocked = false;
+    isPaused = false;
     machineShell.inert = false;
+    pauseOverlay.hidden = true;
+    pauseButton.setAttribute("aria-pressed", "false");
+    delete machineScreen.dataset.paused;
     levelResult.hidden = true;
     levelsNotice.hidden = true;
 
@@ -2088,7 +2100,7 @@
     machineFrameId = 0;
     if (!machineScreen.classList.contains("is-active")) return;
 
-    const deltaSeconds = previousFrameTime === 0
+    const deltaSeconds = isPaused || previousFrameTime === 0
       ? 0
       : Math.min(Math.max((timestamp - previousFrameTime) / 1000, 0), MAX_FRAME_DELTA_SECONDS);
     previousFrameTime = timestamp;
@@ -2123,6 +2135,7 @@
   function activateControl(action) {
     if (
       !machineScreen.classList.contains("is-active") ||
+      isPaused ||
       actionLocked ||
       levelRun.mode === "complete" ||
       levelRun.mode === "failed"
@@ -2234,7 +2247,7 @@
         getActiveWheels().every((wheel) =>
           flywheelSpeed[wheel.rpmKey] <= wheelLimits[wheel.limitKey].safeMax,
         );
-      button.disabled = actionLocked || briefingTutorial || endedLevel || atUpperLimit || noExcessPressure;
+      button.disabled = isPaused || actionLocked || briefingTutorial || endedLevel || atUpperLimit || noExcessPressure;
     }
   }
 
@@ -2257,6 +2270,14 @@
       throw new Error(`Unknown Kinetic Tachometer screen: ${name}`);
     }
 
+    if (name !== "machine" && isPaused) {
+      isPaused = false;
+      pauseOverlay.hidden = true;
+      machineShell.inert = false;
+      pauseButton.setAttribute("aria-pressed", "false");
+      delete machineScreen.dataset.paused;
+    }
+
     for (const screen of screens) {
       const active = screen === next;
       screen.classList.toggle("is-active", active);
@@ -2275,6 +2296,34 @@
 
   function returnToMenu() {
     showScreen("menu");
+  }
+
+  function setPaused(paused) {
+    if (paused) {
+      if (
+        isPaused ||
+        !machineScreen.classList.contains("is-active") ||
+        levelRun.mode === "complete" ||
+        levelRun.mode === "failed"
+      ) return;
+      isPaused = true;
+      pauseOverlay.hidden = false;
+      machineShell.inert = true;
+      machineScreen.dataset.paused = "true";
+      pauseButton.setAttribute("aria-pressed", "true");
+      updateControlAvailability();
+      pauseResumeButton.focus({ preventScroll: true });
+      return;
+    }
+
+    if (!isPaused) return;
+    isPaused = false;
+    pauseOverlay.hidden = true;
+    machineShell.inert = false;
+    delete machineScreen.dataset.paused;
+    pauseButton.setAttribute("aria-pressed", "false");
+    updateControlAvailability();
+    pauseButton.focus({ preventScroll: true });
   }
 
   function openLevelBriefing(levelId) {
@@ -2347,6 +2396,14 @@
     }
 
     const actionName = control.dataset.action;
+    if (actionName === "pause") {
+      setPaused(true);
+      return;
+    }
+    if (actionName === "resume") {
+      setPaused(false);
+      return;
+    }
     if (actionName === "tutorial-next") {
       continueTutorial();
       return;
@@ -2439,6 +2496,10 @@
   });
 
   document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && isPaused) {
+      setPaused(false);
+      return;
+    }
     if (event.key === "Escape" && !document.querySelector("#screen-menu")?.classList.contains("is-active")) {
       returnToMenu();
       return;
@@ -2447,6 +2508,12 @@
     if (event.repeat || !machineScreen.classList.contains("is-active")) return;
     const target = event.target;
     if (target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"))) return;
+    if (event.key.toLowerCase() === "p") {
+      event.preventDefault();
+      setPaused(!isPaused);
+      return;
+    }
+    if (isPaused) return;
     const action = { a: "accelerate", s: "stabilize", d: "release" }[event.key.toLowerCase()];
     if (action) {
       event.preventDefault();
