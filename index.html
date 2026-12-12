@@ -508,6 +508,7 @@
                 <button class="result-button result-button--primary" id="result-retry" type="button" data-action="replay-level">RETRY LEVEL</button>
                 <button class="result-button" id="result-next" type="button" data-action="next-level">NEXT LEVEL</button>
                 <button class="result-button" id="result-level-select" type="button" data-action="level-select">LEVEL SELECT</button>
+                <button class="result-button" id="result-main-menu" type="button" data-action="home" hidden>MAIN MENU</button>
               </div>
             </div>
           </section>
@@ -536,7 +537,7 @@
                 </article>
                 <article class="instruction-card">
                   <span class="instruction-number">03</span><span class="instruction-glyph instruction-glyph--energy" aria-hidden="true">ϟ</span>
-                  <h3>OPERATE THE CRANK</h3><p>A adds torque to Drive A and the shared gears transfer momentum through the active flywheels. Once the rotors approach their green bands, S engages an eight-second stabilizer to synchronize and hold their RPM; use A again to drive out of a lull. D applies controlled braking above a wheel's safe limit. Watch the wind warnings and avoid the 420 RPM redline. Level 3 adds Flywheel C, unstable wind traps, and fixed downward gravity. Level 4 rotates gravity clockwise after every five valid crank actions; follow the direction and counter, and heed the shift and RPM warnings.</p>
+                  <h3>OPERATE THE CRANK</h3><p>A adds torque to Drive A and the shared gears transfer momentum through the active flywheels. Once the rotors approach their green bands, S engages an eight-second stabilizer to synchronize and hold their RPM; use A again to drive out of a lull. D applies controlled braking above a wheel's safe limit. Watch the wind warnings and avoid the 420 RPM redline. Level 3 adds Flywheel C, unstable wind traps, and fixed downward gravity. Level 4 rotates gravity clockwise after every five valid crank actions; follow the direction and counter, and heed the shift and RPM warnings. In the final Kinetic Core, pressure rises and synchronization weakens with each storm cycle.</p>
                 </article>
               </div>
               <div class="manual-note"><span class="status-dot"></span> CRANK KEYS // A ACCELERATE · S STABILIZE · D RELEASE PRESSURE</div>
@@ -581,6 +582,13 @@
                 <h3>GRAVITY SHIFT</h3><p id="level-four-description">Complete The Wind Trap to unlock this sector.</p>
                 <div class="level-lock" id="level-four-lock"><span aria-hidden="true">▣</span> LOCKED</div>
                 <button class="level-open" id="level-four-open" type="button" data-action="open-level-four-briefing" hidden>OPEN BRIEFING <span aria-hidden="true">→</span></button>
+              </article>
+              <article class="level-card level-card--locked" id="level-five-card" aria-label="Sector 05, locked">
+                <div class="level-card-top"><span class="level-number">05</span><span class="level-status" id="level-five-status">SEALED</span></div>
+                <div class="level-emblem level-emblem--core" aria-hidden="true"><span>✦</span></div>
+                <h3>THE KINETIC CORE</h3><p id="level-five-description">Complete Gravity Shift to unlock the final sector.</p>
+                <div class="level-lock" id="level-five-lock"><span aria-hidden="true">▣</span> LOCKED</div>
+                <button class="level-open" id="level-five-open" type="button" data-action="open-level-five-briefing" hidden>OPEN BRIEFING <span aria-hidden="true">→</span></button>
               </article>
             </div>
           </div>
